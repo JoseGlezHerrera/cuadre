@@ -1,0 +1,48 @@
+{
+  "name": "cuadre",
+  "private": true,
+  "version": "1.1.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vue-tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "typecheck": "vue-tsc --noEmit",
+    "android:sync": "npm run build && cap sync android",
+    "android:open": "cap open android",
+    "store:screenshots": "vite build && playwright test -c playwright.store.config.ts",
+    "test:e2e": "playwright test",
+    "build:site": "vite build && node scripts/build-site.ts"
+  },
+  "dependencies": {
+    "@capacitor/app": "^8.1.2",
+    "@capacitor/core": "^8.6.3",
+    "@capacitor/filesystem": "^8.1.6",
+    "@capacitor/share": "^8.0.3",
+    "@fontsource-variable/bricolage-grotesque": "^5.3.0",
+    "@fontsource-variable/onest": "^5.3.1",
+    "big.js": "^7.0.1",
+    "vue": "^3.5.0"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@capacitor/android": "^8.6.3",
+    "@capacitor/cli": "^8.6.3",
+    "@playwright/test": "^1.63.0",
+    "@types/big.js": "^7.0.0",
+    "@types/node": "^26.6.11",
+    "@vitejs/plugin-vue": "^5.2.0",
+    "typescript": "^5.6.0",
+    "vite": "^6.0.0",
+    "vitest": "^5.1.2",
+    "vue-tsc": "^3.3.14"
+  },
+  "overrides": {
+    "playwright-core": "1.63.0",
+    "tar": "^8.1.0"
+  }
+}

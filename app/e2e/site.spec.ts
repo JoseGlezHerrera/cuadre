@@ -1,0 +1,113 @@
+/**
+ * Web pública (GitHub Pages): portada, política de privacidad y 404. Sirve ../site-dist bajo /cuadre/ igual
+ * que Pages (incluida la 404 propia). Necesita `npm run build:site`; si no existe site-dist, se salta.
+ */
+import { existsSync, readFileSync } from "node:fs";
+import { createServer, type Server } from "node:http";
+import type { AddressInfo } from "node:net";
+import { extname, join, normalize, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test } from "@playwright/test";
+import { noHorizontalOverflow, watchErrors } from "./helpers";
+
+const SITE = resolve(fileURLToPath(import.meta.url), "..", "..", "..", "site-dist");
+const TYPES: Record<string, string> = {
+  ".html": "text/html; charset=utf-8",
+  ".css": "text/css",
+  ".js": "text/javascript",
+  ".svg": "image/svg+xml",
+  ".webp": "image/webp",
+  ".png": "image/png",
+  ".woff2": "font/woff2",
+  ".json": "application/json",
+  ".txt": "text/plain; charset=utf-8",
+};
+
+let server: Server;
+let base = "";
+test.skip(!existsSync(join(SITE, "index.html")), "Falta site-dist: ejecuta npm run build:site");
+test.beforeAll(async () => {
+  server = createServer((req, res) => {
+    const url = new URL(req.url ?? "/", "http://x");
+    let rel = decodeURIComponent(url.pathname);
+    if (!rel.startsWith("/cuadre/")) rel = "/cuadre/404.html";
+    rel = rel.slice("/cuadre/".length) || "index.html";
+    if (rel.endsWith("/")) rel += "index.html";
+    const file = normalize(join(SITE, rel));
+    const ok = file.startsWith(SITE) && existsSync(file) && !file.endsWith("/");
+    const path = ok ? file : join(SITE, "404.html");
+    res.writeHead(ok ? 200 : 404, { "content-type": TYPES[extname(path)] ?? "application/octet-stream" });
+    res.end(readFileSync(path));
+  });
+  await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+  base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/cuadre/`;
+});
+test.afterAll(() => server?.close());
+
+const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
+
+for (const scheme of ["light", "dark"] as const) {
+  test(`portada y política: accesibles (${scheme}), sin errores ni peticiones externas`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: scheme });
+    const errors = watchErrors(page, new URL(base).origin + "/");
+    for (const path of ["", "privacidad.html", "no-existe"]) {
+      await page.goto(base + path);
+      await page.evaluate(() => document.fonts.ready);
+      const { violations } = await new AxeBuilder({ page }).withTags(WCAG).analyze();
+      expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(" | ")}`), path || "portada").toEqual([]);
+      await noHorizontalOverflow(page);
+    }
+    expect(errors.filter((e) => !/404/.test(e))).toEqual([]);
+  });
+}
+
+test("la portada lleva a la app, que arranca y funciona bajo /cuadre/app/", async ({ page }) => {
+  await page.goto(base);
+  await page.getByRole("link", { name: "Abrir Cuadre en el navegador" }).click();
+  await expect(page).toHaveURL(/\/cuadre\/app\/(#\/resumen)?$/);
+  await page.getByTestId("load-demo").click();
+  await expect(page.getByTestId("demo-banner")).toBeVisible();
+});
+
+test("app publicada: CSP estricta (sin scripts en línea) y todo funciona sin violaciones", async ({ page }) => {
+  const errors = watchErrors(page, new URL(base).origin + "/");
+  await page.goto(base + "app/");
+  const csp = await page.locator('meta[http-equiv="Content-Security-Policy"]').getAttribute("content");
+  expect(csp).toContain("script-src 'self';");
+  expect(csp).not.toMatch(/script-src[^;]*unsafe-inline/);
+  await page.getByTestId("load-demo").click();
+  for (const tab of ["movimientos", "cartera", "renta", "ajustes", "resumen"]) {
+    await page.getByTestId(`tab-${tab}`).click();
+    await expect(page).toHaveURL(new RegExp(`#/${tab}$`));
+  }
+  await page.getByTestId("tab-cartera").click();
+  await page.getByTestId("simulate-XX0000000011").click();
+  await expect(page.getByTestId("sell-result")).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("política alojada: completa, con la parte en inglés marcada y sin marcadores", async ({ page }) => {
+  await page.goto(base + "privacidad.html");
+  await expect(page.getByRole("heading", { level: 1, name: "Política de privacidad de Cuadre" })).toBeVisible();
+  await expect(page.getByText("Cuadre no recoge, no envía y no comparte ningún dato personal.")).toBeVisible();
+  await expect(page.locator('[lang="en"]').getByRole("heading", { name: "Privacy policy (English)" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "jose.gonzalezh@protonmail.com" }).first()).toHaveAttribute("href", "mailto:jose.gonzalezh@protonmail.com");
+  expect(await page.content()).not.toContain("{{");
+});
+
+test("la 404 responde 404 y enlaza a la portada desde cualquier profundidad", async ({ page }) => {
+  const res = await page.goto(base + "a/b/c");
+  expect(res?.status()).toBe(404);
+  await page.getByRole("link", { name: "Ir a la portada de Cuadre" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "¿Te cuadran las cuentas?" })).toBeVisible();
+});
+
+for (const width of [320, 390, 1280]) {
+  test(`portada a ${width} px: sin desbordes`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto(base);
+    await page.evaluate(() => document.fonts.ready);
+    await noHorizontalOverflow(page);
+  });
+}

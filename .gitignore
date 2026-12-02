@@ -1,0 +1,44 @@
+# ── Datos personales: nunca al repo ─────────────────────────────────────────────
+# Exports de movimientos (CSV) y copias de seguridad de la app. Solo se versionan los ficheros de ejemplo inventados.
+*.csv
+!app/src/core/__tests__/fixtures/*.csv
+!store/ejemplo-transacciones.csv
+cuadre-copia-*.json
+finanzas-copia-*.json
+*.json.bak
+
+# ── Firma y secretos ─────────────────────────────────────────────────────────────
+*.jks
+*.keystore
+*.p12
+*.pem
+keystore.properties
+.env
+.env.*
+!.env.example
+
+# ── Node / build ─────────────────────────────────────────────────────────────────
+node_modules/
+dist/
+site-dist/
+coverage/
+app/test-results/
+app/playwright-report/
+app/blob-report/
+app/playwright/.cache/
+
+# ── Android generado ─────────────────────────────────────────────────────────────
+app/android/app/src/main/assets/public/
+app/android/app/src/main/assets/capacitor.config.json
+app/android/app/src/main/assets/capacitor.plugins.json
+app/android/capacitor-cordova-android-plugins/
+*.apk
+*.aab
+
+# ── Editores y sistema ───────────────────────────────────────────────────────────
+.idea/
+*.iml
+.vscode/*
+!.vscode/extensions.json
+.DS_Store
+Thumbs.db

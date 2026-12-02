@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- Página estática sin JavaScript: la CSP no permite scripts ni conexiones de ningún tipo -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; img-src 'self'; style-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#0B4F8A" />
+    <title>Cuadre: ¿te cuadran las cuentas?</title>
+    <meta
+      name="description"
+      content="Cuadre lee el CSV de Trade Republic y te dice cuánto te sobra cada mes, cuánto ganarías si vendes hoy y cuánto pagarás en la Renta. Sin servidores: tus datos no salen del móvil."
+    />
+    <link rel="canonical" href="{{SITE_URL}}/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="es_ES" />
+    <meta property="og:title" content="Cuadre: ¿te cuadran las cuentas?" />
+    <meta
+      property="og:description"
+      content="Tus gastos, tu cartera y tu Renta a partir del CSV de Trade Republic. Sin servidores: tus datos no salen del móvil."
+    />
+    <meta property="og:url" content="{{SITE_URL}}/" />
+    <meta property="og:image" content="{{SITE_URL}}/img/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link rel="preload" href="fonts/bricolage-grotesque.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="site.css" />
+  </head>
+  <body>
+    <a class="skip" href="#contenido">Saltar al contenido</a>
+    <header class="top">
+      <a class="brand" href="./" aria-label="Cuadre, inicio">
+        <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke-width="2.6" stroke-linecap="round" aria-hidden="true">
+          <path d="M5 18V12M10 18V8M15 18V10" stroke="currentColor" />
+          <path d="M20 18V5" stroke="#FFC928" />
+        </svg>
+        <span>Cuadre</span>
+      </a>
+      <nav aria-label="Enlaces">
+        <a href="privacidad.html">Privacidad</a>
+        <a href="https://github.com/JoseGlezHerrera/cuadre">Código</a>
+      </nav>
+    </header>
+
+    <main id="contenido">
+      <section class="hero" aria-labelledby="titulo">
+        <div class="hero-text">
+          <h1 id="titulo">¿Te cuadran las cuentas?</h1>
+          <p class="lead">
+            Cuadre lee el CSV de movimientos de Trade Republic y te dice cuánto te ha sobrado cada mes, cuánto ganarías
+            si vendes hoy y cuánto te tocará pagar en la Renta. Todo en tu móvil, sin enviar tus datos a ningún sitio.
+          </p>
+          <div class="actions">
+            <a class="cta" href="app/">Abrir Cuadre en el navegador</a>
+            <p class="soon">Pronto en Google Play</p>
+          </div>
+          <p class="note">Funciona sin instalar nada: pruébala con datos de ejemplo o con tu propio CSV.</p>
+        </div>
+        <figure class="phone">
+          <picture>
+            <source srcset="img/resumen-oscuro.webp" media="(prefers-color-scheme: dark)" />
+            <img
+              src="img/resumen-claro.webp"
+              width="720"
+              height="1280"
+              alt="Resumen de mayo en Cuadre: te ha sobrado 272,41 euros, con 1854,03 de ingresos y 1581,62 de gastos."
+            />
+          </picture>
+        </figure>
+      </section>
+
+      <section class="steps" aria-labelledby="como">
+        <h2 id="como">Cómo funciona</h2>
+        <ol>
+          <li>
+            <h3>Descarga tus movimientos</h3>
+            <p>Desde Trade Republic, exporta tus transacciones a un archivo CSV.</p>
+          </li>
+          <li>
+            <h3>Ábrelo con Cuadre</h3>
+            <p>La app lo lee en tu dispositivo y separa gastos, ingresos, inversión y traspasos entre tus cuentas.</p>
+          </li>
+          <li>
+            <h3>Decide con números</h3>
+            <p>Revisa el mes, mira tu cartera y calcula antes de vender lo que te quedaría limpio.</p>
+          </li>
+        </ol>
+      </section>
+
+      <section class="screens" aria-labelledby="que">
+        <h2 id="que">Lo que te enseña</h2>
+        <div class="screens-row">
+          <figure>
+            <picture>
+              <source srcset="img/movimientos-oscuro.webp" media="(prefers-color-scheme: dark)" />
+              <img src="img/movimientos-claro.webp" width="720" height="1280" loading="lazy" alt="Lista de movimientos de mayo agrupados por día, con buscador y filtros." />
+            </picture>
+            <figcaption><strong>Movimientos.</strong> Cada gasto en su categoría, con buscador y el total de cada día.</figcaption>
+          </figure>
+          <figure>
+            <picture>
+              <source srcset="img/si-vendo-oscuro.webp" media="(prefers-color-scheme: dark)" />
+              <img src="img/si-vendo-claro.webp" width="720" height="1280" loading="lazy" alt="Simulación de venta de un fondo: entrarían 958,79 euros y el beneficio después de impuestos sería de 47,62 euros." />
+            </picture>
+            <figcaption><strong>¿Y si vendo?</strong> Lo que entraría en tu cuenta, ya con la comisión del bróker, el coste FIFO y el IRPF del ahorro.</figcaption>
+          </figure>
+          <figure>
+            <picture>
+              <source srcset="img/renta-oscuro.webp" media="(prefers-color-scheme: dark)" />
+              <img src="img/renta-claro.webp" width="720" height="1280" loading="lazy" alt="Estimación de la Renta de 2026: 9,62 euros a pagar por el ahorro, con base, cuota y retenciones." />
+            </picture>
+            <figcaption><strong>Renta.</strong> Una estimación de lo que pagarás por el ahorro, con tu tramo y dónde empieza el siguiente.</figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <section class="privacy" aria-labelledby="datos">
+        <h2 id="datos">Tus datos no salen del móvil</h2>
+        <dl>
+          <div>
+            <dt>Sin servidor</dt>
+            <dd>No hay nada al otro lado: el CSV se procesa y se guarda solo en tu dispositivo.</dd>
+          </div>
+          <div>
+            <dt>Sin cuentas ni rastreo</dt>
+            <dd>No hay registro, publicidad, analítica ni SDK de terceros.</dd>
+          </div>
+          <div>
+            <dt>Copias, solo si tú las pides</dt>
+            <dd>En Android, los datos quedan fuera de la copia automática de Google. Exportas una copia cuando quieras, al sitio que elijas.</dd>
+          </div>
+        </dl>
+        <p><a href="privacidad.html">Lee la política de privacidad</a></p>
+      </section>
+    </main>
+
+    <footer class="foot">
+      <p>
+        Cuadre no está afiliada a Trade Republic Bank GmbH ni cuenta con su respaldo. Las cifras fiscales son estimaciones
+        orientativas y no sustituyen el consejo de un asesor.
+      </p>
+      <p>
+        Hecha en Canarias por José Carlos González Herrera:
+        <a href="mailto:jose.gonzalezh@protonmail.com">jose.gonzalezh@protonmail.com</a>. Versión {{VERSION}}, {{YEAR}}.
+      </p>
+    </footer>
+  </body>
+</html>

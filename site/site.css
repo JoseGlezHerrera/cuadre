@@ -1,0 +1,382 @@
+/* Web de Cuadre (GitHub Pages). Mismos tokens y fuentes que la app; sin JavaScript. */
+@font-face {
+  font-family: "Bricolage Grotesque";
+  src: url("fonts/bricolage-grotesque.woff2") format("woff2-variations");
+  font-weight: 200 800;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Onest";
+  src: url("fonts/onest.woff2") format("woff2-variations");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: light;
+  --bg: #f3f6f9;
+  --surface: #ffffff;
+  --line: #d9e1e8;
+  --text: #1b2430;
+  --text-2: #536171;
+  --primary: #0b4f8a;
+  --accent: #ffc928;
+  --on-accent: #1b2430;
+  --hero: #0b4f8a;
+  --hero-text: #ffffff;
+  --hero-text-2: #cfe0f2;
+  --frame: #0a2a47;
+  --shadow: 0 24px 60px rgb(9 20 33 / 0.28);
+  --font-display: "Bricolage Grotesque", "Onest", system-ui, sans-serif;
+  --font-ui: "Onest", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --wrap: 1120px;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --bg: #0d1621;
+    --surface: #142131;
+    --line: #26374b;
+    --text: #e7eef6;
+    --text-2: #9db0c4;
+    --primary: #6cb1f2;
+    --hero: #0f355c;
+    --hero-text-2: #b9d3ee;
+    --frame: #050b12;
+    --shadow: 0 24px 60px rgb(0 0 0 / 0.55);
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 400 1rem/1.6 var(--font-ui);
+}
+img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+a {
+  color: var(--primary);
+  text-underline-offset: 3px;
+}
+a:focus-visible {
+  outline: 3px solid var(--primary);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+h1,
+h2,
+h3 {
+  font-family: var(--font-display);
+  line-height: 1.1;
+  margin: 0;
+}
+
+.skip {
+  position: absolute;
+  left: 16px;
+  top: -80px;
+  z-index: 10;
+  padding: 10px 16px;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+.skip:focus {
+  top: 12px;
+}
+
+/* ---------- Cabecera y portada: una sola franja azul, como la cabecera de la app ---------- */
+.top,
+.hero {
+  background: var(--hero);
+  color: var(--hero-text);
+}
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px max(20px, calc((100% - var(--wrap)) / 2));
+}
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #fff;
+  text-decoration: none;
+  font: 800 1.375rem/1 var(--font-display);
+  letter-spacing: -0.02em;
+}
+.top nav {
+  display: flex;
+  gap: 12px;
+}
+.top a {
+  color: var(--hero-text-2);
+}
+/* Objetivo táctil holgado (WCAG 2.2: mínimo 24 × 24 px) */
+.top nav a {
+  display: inline-block;
+  padding: 10px 6px;
+}
+.top a:hover {
+  color: #fff;
+}
+.top a:focus-visible,
+.hero a:focus-visible {
+  outline-color: #fff;
+}
+
+.hero {
+  display: grid;
+  gap: 40px;
+  padding: 32px max(20px, calc((100% - var(--wrap)) / 2)) 0;
+  /* El móvil asoma por debajo de la franja: es el único gesto de la página */
+  margin-bottom: 120px;
+}
+.hero-text {
+  max-width: 36rem;
+}
+.hero h1 {
+  font-size: clamp(2.6rem, 9vw, 4.6rem);
+  font-weight: 800;
+  line-height: 0.98;
+  letter-spacing: -0.035em;
+}
+.lead {
+  margin: 20px 0 0;
+  font-size: 1.1875rem;
+  line-height: 1.55;
+  color: var(--hero-text-2);
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 20px;
+  margin-top: 28px;
+}
+.cta {
+  display: inline-flex;
+  align-items: center;
+  min-height: 52px;
+  padding: 12px 24px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 650;
+  text-decoration: none;
+}
+.cta:hover {
+  background: #ffd75a;
+}
+.soon {
+  margin: 0;
+  color: var(--hero-text-2);
+}
+.note {
+  margin: 16px 0 0;
+  font-size: 0.9375rem;
+  color: var(--hero-text-2);
+}
+.phone {
+  margin: 0 auto -120px;
+  width: min(300px, 78vw);
+}
+.phone img,
+.screens img {
+  border: 6px solid var(--frame);
+  border-radius: 30px;
+  box-shadow: var(--shadow);
+  background: var(--frame);
+}
+
+/* ---------- Secciones ---------- */
+.steps,
+.screens,
+.privacy {
+  padding: 56px max(20px, calc((100% - var(--wrap)) / 2)) 0;
+}
+.steps h2,
+.screens h2,
+.privacy h2 {
+  font-size: clamp(1.75rem, 5vw, 2.4rem);
+  font-weight: 750;
+  letter-spacing: -0.02em;
+}
+
+.steps ol {
+  list-style: none;
+  counter-reset: paso;
+  margin: 28px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 28px;
+}
+.steps li {
+  counter-increment: paso;
+  display: grid;
+  grid-template-columns: 3rem minmax(0, 1fr);
+  /* Los tres pasos se estiran a la misma altura: que el hueco sobrante no separe título y texto */
+  align-content: start;
+  column-gap: 16px;
+}
+.steps li::before {
+  content: counter(paso);
+  grid-row: span 2;
+  font: 800 2.6rem/1 var(--font-display);
+  color: var(--primary);
+}
+.steps h3 {
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+.steps p {
+  margin: 6px 0 0;
+  color: var(--text-2);
+  max-width: 30rem;
+}
+
+.screens-row {
+  display: grid;
+  gap: 32px;
+  margin-top: 28px;
+}
+.screens figure {
+  margin: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 42%) minmax(0, 1fr);
+  gap: 20px;
+  align-items: center;
+}
+.screens figcaption {
+  color: var(--text-2);
+}
+.screens figcaption strong {
+  display: block;
+  color: var(--text);
+  font: 700 1.25rem/1.2 var(--font-display);
+  margin-bottom: 6px;
+}
+
+.privacy dl {
+  margin: 28px 0 0;
+  display: grid;
+  gap: 24px;
+}
+.privacy dl > div {
+  border-top: 3px solid var(--primary);
+  padding-top: 14px;
+}
+.privacy dt {
+  font: 700 1.25rem/1.2 var(--font-display);
+}
+.privacy dd {
+  margin: 6px 0 0;
+  color: var(--text-2);
+}
+.privacy p {
+  margin: 28px 0 0;
+  font-weight: 600;
+}
+
+.foot {
+  margin-top: 72px;
+  padding: 28px max(20px, calc((100% - var(--wrap)) / 2)) 40px;
+  border-top: 1px solid var(--line);
+  color: var(--text-2);
+  font-size: 0.875rem;
+}
+.foot p {
+  margin: 0 0 8px;
+  max-width: 46rem;
+}
+
+/* ---------- Pantallas anchas ---------- */
+@media (min-width: 860px) {
+  .hero {
+    grid-template-columns: minmax(0, 1fr) 320px;
+    align-items: end;
+    gap: 64px;
+    padding-top: 56px;
+  }
+  .hero-text {
+    padding-bottom: 72px;
+  }
+  .phone {
+    width: 320px;
+    margin: 0 0 -120px;
+  }
+  .steps ol {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .screens-row {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 40px;
+  }
+  .screens figure {
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+  }
+  .screens img {
+    width: min(100%, 280px);
+  }
+  .privacy dl {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 32px;
+  }
+}
+
+/* ---------- Política de privacidad (privacidad.html) ---------- */
+.doc {
+  max-width: 44rem;
+  margin: 0 auto;
+  padding: 40px 20px 0;
+}
+.doc h1 {
+  font-size: clamp(2rem, 6vw, 2.8rem);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  margin: 8px 0 16px;
+}
+.doc h2 {
+  font-size: 1.4375rem;
+  font-weight: 750;
+  margin: 36px 0 8px;
+}
+.doc h3 {
+  font-size: 1.1875rem;
+  margin: 24px 0 8px;
+}
+.doc p,
+.doc li {
+  line-height: 1.65;
+}
+.doc ul {
+  padding-left: 1.25rem;
+}
+.doc li + li {
+  margin-top: 6px;
+}
+.doc hr {
+  border: 0;
+  border-top: 1px solid var(--line);
+  margin: 48px 0;
+}
+.doc .back {
+  font-weight: 600;
+}

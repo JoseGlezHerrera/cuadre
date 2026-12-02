@@ -1,0 +1,103 @@
+name: Release
+
+# Al subir una etiqueta vX.Y.Z (igual a la versión de app/package.json) se genera el AAB firmado para Play.
+# Secretos (en el entorno «play-release»): ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD,
+# ANDROID_KEY_ALIAS y ANDROID_KEY_PASSWORD. Ver README, «Publicar en Google Play».
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions: {}
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  aab:
+    name: AAB firmado
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    # El entorno permite exigir aprobación manual antes de usar la clave de subida
+    environment: play-release
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Sin cachés: este workflow firma lo que se publica (evita el envenenamiento de caché)
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-disabled: true
+      - name: La etiqueta coincide con la versión de la app
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          expected="v$(node -p "require('./package.json').version")"
+          if [ "$TAG" != "$expected" ]; then
+            echo "::error::La etiqueta $TAG no coincide con la versión de package.json ($expected)"
+            exit 1
+          fi
+      - run: npm ci --ignore-scripts --no-fund
+      - run: npm audit --audit-level=high
+      - run: npm test
+      - run: npm run build
+      - run: npx cap sync android
+      - run: python3 scripts/harden_android.py
+      - name: Preparar la firma
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          for v in KEYSTORE_B64 STORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
+            if [ -z "${!v}" ]; then echo "::error::Falta el secreto de firma ($v)"; exit 1; fi
+          done
+          umask 077
+          printf '%s' "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/upload.jks"
+          {
+            echo "storeFile=$RUNNER_TEMP/upload.jks"
+            echo "storePassword=$STORE_PASSWORD"
+            echo "keyAlias=$KEY_ALIAS"
+            echo "keyPassword=$KEY_PASSWORD"
+          } > android/keystore.properties
+      - name: AAB de release
+        working-directory: app/android
+        run: ./gradlew --no-daemon bundleRelease
+      - name: Comprobar que el AAB está firmado (y no con la clave de depuración)
+        run: |
+          aab=android/app/build/outputs/bundle/release/app-release.aab
+          out="$(jarsigner -verify -verbose -certs "$aab")"
+          if ! grep -q "jar verified." <<<"$out"; then
+            echo "::error::El AAB no está firmado: revisa los secretos de firma"
+            exit 1
+          fi
+          if grep -q "CN=Android Debug" <<<"$out"; then
+            echo "::error::El AAB está firmado con la clave de depuración"
+            exit 1
+          fi
+          sha256sum "$aab" | tee "$aab.sha256"
+      - name: Borrar la clave del runner
+        if: always()
+        run: rm -f "$RUNNER_TEMP/upload.jks" android/keystore.properties
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cuadre-aab
+          path: |
+            app/android/app/build/outputs/bundle/release/app-release.aab
+            app/android/app/build/outputs/bundle/release/app-release.aab.sha256
+          if-no-files-found: error
+          retention-days: 30

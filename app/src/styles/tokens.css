@@ -1,0 +1,101 @@
+/*
+ * Tokens de Cuadre. Paleta de la bandera canaria:
+ *   Atlántico (azul) para lo principal · Canario (amarillo) solo para «dónde estás» ·
+ *   Espuma (fondo) · Basalto (texto) · Musgo/Lava solo para resultados positivos/negativos.
+ * Contrastes comprobados (WCAG AA ≥ 4,5:1 en texto) en claro y oscuro.
+ */
+:root {
+  color-scheme: light;
+  --bg: #f3f6f9;
+  --surface: #ffffff;
+  --surface-2: #e9eef3;
+  --line: #d9e1e8;
+  --text: #1b2430;
+  --text-2: #536171;
+  --primary: #0b4f8a;
+  --on-primary: #ffffff;
+  --primary-soft: #dceaf7;
+  --accent: #ffc928;
+  --on-accent: #1b2430;
+  --pos: #136b43;
+  --neg: #b0301c;
+  --warn: #8a5a00;
+  --warn-soft: #fff3cf;
+  --hero: #0b4f8a;
+  --hero-text: #ffffff;
+  --hero-text-2: #cfe0f2;
+  --hero-track: rgb(255 255 255 / 0.16);
+  --nav: #0b4f8a;
+  --nav-text: #d4e4f4;
+  /* Gráficos (par azul↔rojo validado para daltonismo; gris neutro en el cero) */
+  --chart-pos: #257de0;
+  --chart-neg: #ec4647;
+  --chart-zero: #b9c4cf;
+  --chart-grid: #e3e9ef;
+  --scrim: rgb(9 20 33 / 0.5);
+  --shadow-sheet: 0 -8px 32px rgb(9 20 33 / 0.18);
+
+  --font-display: "Bricolage Grotesque", "Onest", system-ui, sans-serif;
+  --font-ui: "Onest", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+
+  /* Escala tipográfica (tercera menor sobre 16 px) */
+  --fs-xs: 0.8125rem;
+  --fs-sm: 0.875rem;
+  --fs-md: 1rem;
+  --fs-lg: 1.1875rem;
+  --fs-xl: 1.4375rem;
+  --fs-2xl: 1.75rem;
+  --fs-hero: clamp(2.6rem, 12vw, 3.6rem);
+
+  --r-sm: 8px;
+  --r-md: 14px;
+  --r-lg: 22px;
+  --gap: 16px;
+  --nav-h: 72px;
+  /* El raíl crece con el tamaño de texto del sistema para que «Movimientos» quepa sin cortarse */
+  --rail-w: max(88px, 6rem);
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+  --dur: 220ms;
+
+  /* Capacitor (SystemBars, insetsHandling "css") inyecta --safe-area-inset-*; en web, env() */
+  --safe-top: max(var(--safe-area-inset-top, 0px), env(safe-area-inset-top, 0px));
+  --safe-bottom: max(var(--safe-area-inset-bottom, 0px), env(safe-area-inset-bottom, 0px));
+  --safe-left: max(var(--safe-area-inset-left, 0px), env(safe-area-inset-left, 0px));
+  --safe-right: max(var(--safe-area-inset-right, 0px), env(safe-area-inset-right, 0px));
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --bg: #0d1621;
+    --surface: #142131;
+    --surface-2: #1c2b3d;
+    --line: #26374b;
+    --text: #e7eef6;
+    --text-2: #9db0c4;
+    --primary: #6cb1f2;
+    --on-primary: #06213a;
+    --primary-soft: #183a5c;
+    --pos: #4cc98a;
+    --neg: #ff8a73;
+    --warn: #f2c14e;
+    --warn-soft: #3a2f12;
+    --hero: #0f355c;
+    --hero-text: #ffffff;
+    --hero-text-2: #b9d3ee;
+    --nav: #0f2a47;
+    --nav-text: #b9d3ee;
+    --chart-pos: #338ced;
+    --chart-neg: #eb6263;
+    --chart-zero: #4a5d72;
+    --chart-grid: #22334a;
+    --scrim: rgb(0 0 0 / 0.6);
+    --shadow-sheet: 0 -8px 32px rgb(0 0 0 / 0.5);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur: 0ms;
+  }
+}
