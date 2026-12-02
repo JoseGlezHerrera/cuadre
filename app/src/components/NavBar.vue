@@ -74,11 +74,11 @@ ul {
   background: transparent;
   color: inherit;
   cursor: pointer;
-  padding: 0 1px;
+  padding: 0;
   /* «Movimientos» mide 5,98 em de su fuente: a 0,72 rem cabe en las barras de 360 px o más */
   font-size: 0.72rem;
   font-weight: 500;
-  letter-spacing: 0;
+  letter-spacing: -0.012em;
 }
 .pill {
   display: grid;
