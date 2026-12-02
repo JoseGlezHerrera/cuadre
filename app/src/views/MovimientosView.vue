@@ -29,14 +29,21 @@ const FILTERS: { key: Kind | "todos"; label: string }[] = [
 
 const filter = ref<Kind | "todos">(ui.category ? "gasto" : "todos");
 const query = ref("");
+// Con varios bancos, se puede ver solo una cuenta
+const account = ref("");
+const accounts = computed(() => [...new Set(store.data.value.transactions.map((t) => t.account))].sort((a, b) => a.localeCompare(b, "es")));
+watch(accounts, (list) => {
+  if (account.value && !list.includes(account.value)) account.value = "";
+});
 
 const concept = (t: Tx) => {
-  const base = merchantOf(t) || t.type;
-  const ty = t.type.toUpperCase();
-  if (ty === "BUY") return `Compra de ${base}`;
-  if (ty === "SELL") return `Venta de ${base}`;
-  if (/SAVINGS_PLAN/.test(ty)) return `Plan de inversión: ${base}`;
-  if (ty.includes("IPO")) return `${toEur(cashDelta(t)) < 0 ? "Reserva de IPO" : "Devolución de IPO"}: ${base}`;
+  const base = merchantOf(t) || t.sourceType || "Movimiento";
+  if (t.op === "sell") return `Venta de ${base}`;
+  if (t.op === "subscription") return `${toEur(cashDelta(t)) < 0 ? "Reserva de IPO" : "Devolución de IPO"}: ${base}`;
+  if (t.op === "buy") {
+    if (/SAVINGS_PLAN/i.test(t.sourceType)) return `Plan de inversión: ${base}`;
+    return t.recurring ? base : `Compra de ${base}`;
+  }
   return base;
 };
 const amountOf = (t: Tx) => toEur(cashDelta(t));
@@ -46,6 +53,7 @@ const rows = computed(() => {
   return store.data.value.transactions.filter(
     (t) =>
       monthOf(t.date) === ui.month &&
+      (!account.value || t.account === account.value) &&
       (filter.value === "todos" || t.kind === filter.value) &&
       (!ui.category || t.category === ui.category) &&
       (!q || concept(t).toUpperCase().includes(q) || t.category.toUpperCase().includes(q)),
@@ -62,9 +70,10 @@ const groups = computed(() => {
   }
   return out;
 });
-const filtered = computed(() => filter.value !== "todos" || !!ui.category || !!query.value.trim());
+const filtered = computed(() => filter.value !== "todos" || !!ui.category || !!query.value.trim() || !!account.value);
 function clearFilters() {
   filter.value = "todos";
+  account.value = "";
   ui.category = "";
   query.value = "";
 }
@@ -81,9 +90,7 @@ const selected = computed(() => store.data.value.transactions.find((t) => t.id =
 const draftCategory = ref("");
 const applyAll = ref(true);
 const busy = ref(false);
-const isTransfer = computed(
-  () => !!selected.value && /TRANSFER|SEPA/.test(selected.value.type) && !/DIRECT_DEBIT/.test(selected.value.type),
-);
+const isTransfer = computed(() => !!selected.value && (selected.value.op === "transfer_in" || selected.value.op === "transfer_out"));
 const isOwn = computed(
   () =>
     !!selected.value &&
@@ -153,6 +160,13 @@ async function toggleOwn() {
           {{ f.label }}
         </button>
       </div>
+      <label v-if="accounts.length > 1" class="field">
+        <span class="sr-only">Cuenta</span>
+        <select v-model="account" class="select" data-testid="account-filter">
+          <option value="">Todas las cuentas</option>
+          <option v-for="a in accounts" :key="a" :value="a">{{ a }}</option>
+        </select>
+      </label>
       <div v-if="ui.category" class="active-filter">
         <span>Categoría: <strong>{{ ui.category }}</strong></span>
         <button class="btn ghost small" type="button" @click="ui.category = ''">Quitar filtro</button>
@@ -191,11 +205,14 @@ async function toggleOwn() {
           <div><dt>Importe</dt><dd class="num big">{{ fmt(amountOf(selected)) }}</dd></div>
           <div><dt>Fecha</dt><dd>{{ dayLabel(selected.date) }}</dd></div>
           <div><dt>Tipo</dt><dd>{{ KIND_LABEL[selected.kind] }}</dd></div>
-          <div v-if="selected.counterpartyIban"><dt>Cuenta</dt><dd class="num">{{ maskIban(selected.counterpartyIban) }}</dd></div>
+          <div><dt>Cuenta</dt><dd class="wrap">{{ selected.account }}</dd></div>
+          <div v-if="selected.counterpartyIban"><dt>IBAN de la otra parte</dt><dd class="num">{{ maskIban(selected.counterpartyIban) }}</dd></div>
           <div v-if="selected.description && selected.description !== selected.name">
             <dt>Concepto</dt><dd class="wrap">{{ selected.description }}</dd>
           </div>
-          <div><dt>Código</dt><dd class="muted small wrap">{{ selected.type }}</dd></div>
+          <div v-if="selected.sourceType && selected.sourceType !== selected.name">
+            <dt>Según el banco</dt><dd class="muted small wrap">{{ selected.sourceType }}</dd>
+          </div>
         </dl>
 
         <template v-if="categoriesFor(selected.kind).length">

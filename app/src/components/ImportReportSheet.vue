@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import { dateShort, importReport, ui } from "../ui";
+import { store } from "../store";
+import { dateShort, importReport, maskIban, ui } from "../ui";
 import Icon from "./Icon.vue";
 import Sheet from "./Sheet.vue";
 
@@ -8,10 +9,14 @@ const r = computed(() => importReport.value);
 const close = () => (importReport.value = null);
 const title = computed(() => {
   if (!r.value) return "";
+  if (r.value.inserted === 1) return "1 movimiento nuevo";
   if (r.value.inserted) return `${r.value.inserted.toLocaleString("es-ES")} movimientos nuevos`;
   return "No había movimientos nuevos";
 });
 function goMovements() {
+  // Al mes más reciente de lo importado: lo que acabas de traer, aunque ya hubiera meses más nuevos de otra cuenta
+  const month = r.value?.to?.slice(0, 7);
+  if (month && store.months.value.includes(month)) ui.month = month;
   ui.tab = "movimientos";
   close();
 }
@@ -20,8 +25,10 @@ function goMovements() {
 <template>
   <Sheet :open="!!r" :title="title" @close="close">
     <template v-if="r">
-      <p v-if="r.from && r.to" class="muted">
-        {{ r.fileName || "Archivo" }}: movimientos del {{ dateShort(r.from) }} al {{ dateShort(r.to) }}.
+      <p class="muted" data-testid="import-account">
+        <strong>{{ r.account }}</strong>
+        <template v-if="r.from && r.to"> · movimientos del {{ dateShort(r.from) }} al {{ dateShort(r.to) }}</template>
+        <span v-if="r.fileName" class="wrap"> · {{ r.fileName }}</span>
       </p>
       <ul class="group" data-testid="import-report">
         <li class="row">
@@ -56,12 +63,36 @@ function goMovements() {
         </ul>
       </details>
 
+      <div v-for="w in r.warnings" :key="w" class="notice">
+        <Icon name="alert" :size="20" />
+        <span>{{ w }}</span>
+      </div>
+
       <div v-if="r.unknownTypes.length" class="notice">
         <Icon name="alert" :size="20" />
         <span>
-          Hay tipos de movimiento que la app aún no reconoce ({{ r.unknownTypes.join(", ") }}). Se han importado en
-          «Otros»: revisa su categoría en Movimientos.
+          Hay movimientos que la app aún no sabe interpretar ({{ r.unknownTypes.join(", ") }}). Se han contado como
+          gasto o ingreso según su signo: revisa su categoría en Movimientos.
         </span>
+      </div>
+
+      <div v-if="r.ownIbansAdded.length" class="notice info" data-testid="import-own-iban">
+        <Icon name="info" :size="20" />
+        <span>
+          {{ r.ownIbansAdded.length === 1 ? "La cuenta" : "Las cuentas" }} {{ r.ownIbansAdded.map(maskIban).join(", ") }}
+          {{ r.ownIbansAdded.length === 1 ? "queda marcada como tuya" : "quedan marcadas como tuyas" }}: el dinero que
+          muevas entre tus cuentas no cuenta como gasto ni como ingreso.
+        </span>
+      </div>
+
+      <div v-if="r.newAccount" class="notice info">
+        <Icon name="info" :size="20" />
+        <span>Es una cuenta nueva: en Resumen podrás revisar cuáles de las cuentas con las que haces transferencias son tuyas.</span>
+      </div>
+
+      <div v-if="r.profileSaved" class="notice info" data-testid="import-profile-saved">
+        <Icon name="check" :size="20" />
+        <span>Formato guardado como «{{ r.profileSaved }}»: la próxima vez se importará solo. Puedes olvidarlo en Ajustes.</span>
       </div>
 
       <div class="actions">

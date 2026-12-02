@@ -1,24 +1,29 @@
 /** Operaciones puras sobre AppData: importar, reclasificar, editar, copia de seguridad. */
+import { ALL_CATEGORIES, categoriesFor, classify, isOwnCounterparty, merchantOf, normIban, normName } from "./categorize";
+import { DEMO_ACCOUNT, DEMO_OWN_IBAN, DEMO_RULES, DEMO_SOURCE, demoPrices, demoTransactions, isDemoId } from "./demo";
+import { TR_ACCOUNT, TR_SOURCE, fromTrRow, type TrRow } from "./import/tr";
+import type { ImportParse } from "./import/types";
+import { DECIMAL_RE, big, cashDelta } from "./money";
 import {
-  ALL_CATEGORIES,
-  categoriesFor,
-  classify,
-  isOwnCounterparty,
-  isUnknownType,
-  merchantOf,
-  normIban,
-  normName,
-} from "./categorize";
-import type { RawTx } from "./csv";
-import { DEMO_OWN_IBAN, DEMO_RULES, demoPrices, demoTransactions, isDemoId } from "./demo";
-import { DECIMAL_RE, big } from "./money";
-import { DEFAULT_SELL_FEE, emptyData, type AppData, type Kind, type PriceEntry, type Rule, type Settings, type Tx } from "./types";
+  DEFAULT_SELL_FEE,
+  emptyData,
+  isOp,
+  type AppData,
+  type DateOrder,
+  type ImportProfile,
+  type Kind,
+  type PriceEntry,
+  type ProfileColumns,
+  type RawTx,
+  type Rule,
+  type Settings,
+  type Tx,
+} from "./types";
 
 export interface ImportOutcome {
   data: AppData;
   inserted: number;
   skipped: number;
-  unknownTypes: string[];
 }
 
 function applyClassification(raw: RawTx, prev: Pick<Tx, "category" | "categoryLocked"> | null, s: Settings, rules: Rule[]): Tx {
@@ -34,30 +39,98 @@ function applyClassification(raw: RawTx, prev: Pick<Tx, "category" | "categoryLo
 
 const byTs = (a: Tx, b: Tx) => (a.ts < b.ts ? 1 : a.ts > b.ts ? -1 : a.id < b.id ? 1 : -1);
 
+// ---------- Traspasos entre tus cuentas ----------
+
+const LINK_DAYS = 4;
+const isTransfer = (t: Pick<Tx, "op">) => t.op === "transfer_in" || t.op === "transfer_out";
+const dayNumber = (date: string) => Date.UTC(+date.slice(0, 4), +date.slice(5, 7) - 1, +date.slice(8, 10)) / 86_400_000;
+
+/**
+ * Con varios bancos, mover dinero de uno a otro aparece dos veces: sale de una cuenta y entra en otra.
+ * Si un lado ya es «interno» (su contraparte es una cuenta tuya) y en otra de tus cuentas hay una
+ * transferencia del importe contrario en los días cercanos, el otro lado también es interno: no es ni
+ * gasto ni ingreso. Solo se emparejan transferencias (nunca pagos con tarjeta ni recibos), una con una,
+ * y lo que hayas categorizado a mano se respeta.
+ */
+function linkedTransfers(txs: readonly Tx[]): Set<string> {
+  const anchors = txs.filter((t) => t.kind === "interno" && isTransfer(t));
+  if (!anchors.length) return new Set();
+  const byAmount = new Map<string, Tx[]>();
+  for (const t of txs) {
+    if (t.kind === "interno" || t.categoryLocked || !(isTransfer(t) || t.op === "other")) continue;
+    const key = cashDelta(t).toFixed();
+    const list = byAmount.get(key);
+    if (list) list.push(t);
+    else byAmount.set(key, [t]);
+  }
+  const linked = new Set<string>();
+  for (const a of anchors) {
+    const candidates = byAmount.get(cashDelta(a).times(-1).toFixed());
+    if (!candidates) continue;
+    const day = dayNumber(a.date);
+    let best: Tx | null = null;
+    let bestScore = Infinity;
+    for (const c of candidates) {
+      if (c.account === a.account || linked.has(c.id)) continue;
+      const gap = Math.abs(dayNumber(c.date) - day);
+      if (gap > LINK_DAYS) continue;
+      const score = gap * 2 + (isTransfer(c) ? 0 : 1); // a igual distancia, mejor una transferencia
+      if (score < bestScore) {
+        best = c;
+        bestScore = score;
+      }
+    }
+    if (best) linked.add(best.id);
+  }
+  return linked;
+}
+
+function withTransferLinks(txs: Tx[]): Tx[] {
+  const linked = linkedTransfers(txs);
+  if (!linked.size) return txs;
+  return txs.map((t) => (linked.has(t.id) ? { ...t, kind: "interno" as const, category: "Interno" } : t));
+}
+
+/** Añade movimientos nuevos (los ya importados, por id, se ignoran) y los clasifica. */
 export function importRows(data: AppData, rows: readonly RawTx[]): ImportOutcome {
   const existing = new Set(data.transactions.map((t) => t.id));
   const added: Tx[] = [];
-  const unknown = new Set<string>();
   for (const r of rows) {
     if (existing.has(r.id)) continue;
     existing.add(r.id);
-    const c = classify(r, data.settings, data.rules);
-    if (isUnknownType(r, c)) unknown.add(r.type);
     added.push(applyClassification(r, null, data.settings, data.rules));
   }
+  if (!added.length) return { data, inserted: 0, skipped: rows.length };
   return {
-    data: { ...data, transactions: [...data.transactions, ...added].sort(byTs) },
+    data: { ...data, transactions: withTransferLinks([...data.transactions, ...added].sort(byTs)) },
     inserted: added.length,
     skipped: rows.length - added.length,
-    unknownTypes: [...unknown].sort(),
   };
 }
 
 export function reclassifyAll(data: AppData): AppData {
   return {
     ...data,
-    transactions: data.transactions.map((t) => applyClassification(t, t, data.settings, data.rules)),
+    transactions: withTransferLinks(data.transactions.map((t) => applyClassification(t, t, data.settings, data.rules))),
   };
+}
+
+export interface ImportParsedOutcome extends ImportOutcome {
+  ownIbansAdded: string[];
+  newAccount: boolean; // primera importación de esta cuenta (ya había otras)
+}
+
+/**
+ * Importa lo que devuelve un importador: marca como tuyas las cuentas que el archivo identifica (el IBAN
+ * del extracto) y, si llega una cuenta nueva, vuelve a pedir que revises cuáles son tuyas.
+ */
+export function importParsed(data: AppData, parsed: Pick<ImportParse, "rows" | "ownIbans">): ImportParsedOutcome {
+  const known = new Set(data.transactions.map((t) => t.account));
+  const own = addOwnIbans(data, parsed.ownIbans);
+  const out = importRows(own.data, parsed.rows);
+  const newAccount = known.size > 0 && out.inserted > 0 && parsed.rows.some((r) => !known.has(r.account));
+  const next = newAccount ? { ...out.data, settings: { ...out.data.settings, reviewedAccounts: false } } : out.data;
+  return { ...out, data: next, ownIbansAdded: own.added, newAccount };
 }
 
 export class DataError extends Error {}
@@ -99,7 +172,7 @@ export function transferCounterparties(data: AppData): Counterparty[] {
   const map = new Map<string, Counterparty>();
   for (const t of data.transactions) {
     // Solo transferencias: una domiciliación (recibo) nunca es una cuenta propia
-    if (!/TRANSFER|SEPA/.test(t.type) || /DIRECT_DEBIT/.test(t.type)) continue;
+    if (t.op !== "transfer_in" && t.op !== "transfer_out") continue;
     if (!t.counterpartyName && !t.counterpartyIban) continue;
     const key = normIban(t.counterpartyIban) || normName(t.counterpartyName);
     const cp = map.get(key);
@@ -132,6 +205,18 @@ export function setOwnAccount(data: AppData, cp: { name: string; iban: string },
   return reclassifyAll({ ...data, settings: { ...data.settings, ownIbans, ownNames } });
 }
 
+/**
+ * Cuentas tuyas que trae un archivo (el IBAN del extracto de CaixaBank, por ejemplo): se marcan como
+ * propias para que los traspasos con ellas desde otro banco no cuenten como gasto ni como ingreso.
+ */
+export function addOwnIbans(data: AppData, ibans: readonly string[]): { data: AppData; added: string[] } {
+  const known = new Set(data.settings.ownIbans.map(normIban));
+  const added = [...new Set(ibans.map(normIban).filter((i) => i && !known.has(i)))];
+  if (!added.length) return { data, added };
+  const next = { ...data, settings: { ...data.settings, ownIbans: [...data.settings.ownIbans, ...added] } };
+  return { data: reclassifyAll(next), added };
+}
+
 export function markAccountsReviewed(data: AppData): AppData {
   return { ...data, settings: { ...data.settings, reviewedAccounts: true } };
 }
@@ -159,29 +244,128 @@ export function setPrice(data: AppData, symbol: string, price: string, now = new
   return { ...data, prices: [...data.prices.filter((x) => x.symbol !== symbol), entry] };
 }
 
-// ---------- Copia de seguridad ----------
+// ---------- Formatos de importación guardados ----------
+
+export const MAX_PROFILES = 30;
+
+/** Guarda (o actualiza) un formato. Con más de MAX_PROFILES, se olvida el más antiguo. */
+export function saveProfile(data: AppData, profile: ImportProfile): AppData {
+  const p = validProfile(profile);
+  const others = data.settings.importProfiles.filter((x) => x.id !== p.id);
+  const importProfiles = [...others, p].slice(-MAX_PROFILES);
+  return { ...data, settings: { ...data.settings, importProfiles } };
+}
+
+export function removeProfile(data: AppData, id: string): AppData {
+  return { ...data, settings: { ...data.settings, importProfiles: data.settings.importProfiles.filter((p) => p.id !== id) } };
+}
+
+// ---------- Copia de seguridad (y datos guardados: se cargan por el mismo camino) ----------
 
 const MAX_TX = 200_000;
 const KINDS: Kind[] = ["gasto", "ingreso", "interno", "inversion", "otro"];
 const ID_RE = /^[A-Za-z0-9._:-]{1,80}$/;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const SYMBOL_RE = /^[A-Z0-9.]{0,20}$/;
+const SOURCE_RE = /^[a-z0-9-]{1,24}$/;
+const DATE_ORDERS: DateOrder[] = ["dmy", "mdy", "ymd"];
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+const bad = () => new DataError("Copia de seguridad dañada o no válida");
 const str = (v: unknown, max: number, re?: RegExp): string => {
-  if (typeof v !== "string" || v.length > max || (re && !re.test(v))) throw new DataError("Copia de seguridad dañada o no válida");
+  if (typeof v !== "string" || v.length > max || (re && !re.test(v))) throw bad();
   return v;
 };
 const dec = (v: unknown): string | null => {
-  if (v === null) return null;
+  if (v === null || v === undefined) return null;
   return str(v, 40, DECIMAL_RE);
 };
 const strArray = (v: unknown, max: number): string[] => {
-  if (!Array.isArray(v) || v.length > 1000) throw new DataError("Copia de seguridad dañada o no válida");
+  if (!Array.isArray(v) || v.length > 1000) throw bad();
   return v.map((x) => str(x, max));
 };
 
-/** Valida una copia de seguridad campo a campo. Nunca confía en el contenido. */
+/** Valida un formato guardado (de la app, de una copia o de lo que sea). */
+export function validProfile(p: unknown): ImportProfile {
+  if (!isObj(p) || !isObj(p.columns)) throw bad();
+  const c = p.columns;
+  const col = (v: unknown, nullable: boolean): number | null => {
+    if (v === null && nullable) return null;
+    if (typeof v === "number" && Number.isInteger(v) && v >= 0 && v < 64) return v;
+    throw bad();
+  };
+  const columns: ProfileColumns = {
+    date: col(c.date, false)!,
+    description: col(c.description, false)!,
+    amount: col(c.amount, true),
+    debit: col(c.debit, true),
+    credit: col(c.credit, true),
+    balance: col(c.balance, true),
+    currency: col(c.currency, true),
+  };
+  if (columns.amount === null && (columns.debit === null || columns.credit === null)) throw bad();
+  const headerRow = p.headerRow;
+  if (typeof headerRow !== "number" || !Number.isInteger(headerRow) || headerRow < -1 || headerRow > 50) throw bad();
+  const name = str(p.name, 60).trim();
+  if (!name) throw bad();
+  if (!DATE_ORDERS.includes(p.dateOrder as DateOrder)) throw bad();
+  if (p.decimal !== "," && p.decimal !== ".") throw bad();
+  const createdAt = str(p.createdAt, 40);
+  if (Number.isNaN(Date.parse(createdAt))) throw bad();
+  return {
+    id: str(p.id, 80, ID_RE),
+    name,
+    headerRow,
+    columns,
+    dateOrder: p.dateOrder as DateOrder,
+    decimal: p.decimal,
+    createdAt: new Date(createdAt).toISOString(),
+  };
+}
+
+/** Movimiento guardado → canónico. Los de la v1 (solo Trade Republic) se traducen con el mismo mapeo que al importar. */
+function readTx(t: Record<string, unknown>, version: 1 | 2): RawTx {
+  const id = str(t.id, 80, ID_RE);
+  const ts = str(t.ts, 40);
+  if (Number.isNaN(Date.parse(ts))) throw bad();
+  const common = {
+    id,
+    ts: new Date(ts).toISOString(),
+    date: str(t.date, 10, DATE_RE),
+    assetClass: str(t.assetClass, 32),
+    name: str(t.name, 300),
+    symbol: str(t.symbol, 20, SYMBOL_RE),
+    shares: dec(t.shares),
+    price: dec(t.price),
+    amount: dec(t.amount),
+    fee: dec(t.fee),
+    tax: dec(t.tax),
+    currency: str(t.currency, 8),
+    description: str(t.description, 300),
+    counterpartyName: str(t.counterpartyName, 300),
+    counterpartyIban: str(t.counterpartyIban, 34),
+    mccCode: str(t.mccCode, 4, /^\d{0,4}$/),
+  };
+  if (version === 1) {
+    const legacy: TrRow = { ...common, accountType: str(t.accountType, 32), trCategory: str(t.trCategory, 32), type: str(t.type, 64) };
+    return isDemoId(id) ? fromTrRow(legacy, DEMO_SOURCE, DEMO_ACCOUNT) : fromTrRow(legacy, TR_SOURCE, TR_ACCOUNT);
+  }
+  if (!isOp(t.op)) throw bad();
+  return {
+    ...common,
+    source: str(t.source, 24, SOURCE_RE),
+    account: str(t.account, 80),
+    op: t.op,
+    recurring: t.recurring === true,
+    sourceType: str(t.sourceType, 120),
+    balance: dec(t.balance),
+  };
+}
+
+/**
+ * Valida una copia de seguridad campo a campo. Nunca confía en el contenido. Acepta la v1 (anterior al
+ * importador multibanco) y la migra a la v2.
+ */
 export function parseBackup(json: string): AppData {
   let raw: unknown;
   try {
@@ -189,47 +373,21 @@ export function parseBackup(json: string): AppData {
   } catch {
     throw new DataError("El archivo no es una copia de seguridad válida (JSON)");
   }
-  if (!isObj(raw) || raw.version !== 1) throw new DataError("Versión de copia de seguridad no compatible");
-  if (!Array.isArray(raw.transactions) || raw.transactions.length > MAX_TX) throw new DataError("Copia de seguridad dañada o no válida");
-  if (!Array.isArray(raw.rules) || !Array.isArray(raw.prices) || !isObj(raw.settings)) {
-    throw new DataError("Copia de seguridad dañada o no válida");
-  }
+  if (!isObj(raw) || (raw.version !== 1 && raw.version !== 2)) throw new DataError("Versión de copia de seguridad no compatible");
+  const version = raw.version;
+  if (!Array.isArray(raw.transactions) || raw.transactions.length > MAX_TX) throw bad();
+  if (!Array.isArray(raw.rules) || !Array.isArray(raw.prices) || !isObj(raw.settings)) throw bad();
   const seen = new Set<string>();
   const transactions: Tx[] = [];
   for (const t of raw.transactions) {
-    if (!isObj(t)) throw new DataError("Copia de seguridad dañada o no válida");
-    const id = str(t.id, 80, ID_RE);
-    if (seen.has(id)) continue;
-    seen.add(id);
-    const ts = str(t.ts, 40);
-    if (Number.isNaN(Date.parse(ts))) throw new DataError("Copia de seguridad dañada o no válida");
+    if (!isObj(t)) throw bad();
+    const tx = readTx(t, version);
+    if (seen.has(tx.id)) continue;
+    seen.add(tx.id);
     const kind = str(t.kind, 16) as Kind;
-    if (!KINDS.includes(kind)) throw new DataError("Copia de seguridad dañada o no válida");
+    if (!KINDS.includes(kind)) throw bad();
     const category = str(t.category, 64);
-    transactions.push({
-      id,
-      ts: new Date(ts).toISOString(),
-      date: str(t.date, 10, DATE_RE),
-      accountType: str(t.accountType, 32),
-      trCategory: str(t.trCategory, 32),
-      type: str(t.type, 64),
-      assetClass: str(t.assetClass, 32),
-      name: str(t.name, 300),
-      symbol: str(t.symbol, 20, SYMBOL_RE),
-      shares: dec(t.shares),
-      price: dec(t.price),
-      amount: dec(t.amount),
-      fee: dec(t.fee),
-      tax: dec(t.tax),
-      currency: str(t.currency, 8),
-      description: str(t.description, 300),
-      counterpartyName: str(t.counterpartyName, 300),
-      counterpartyIban: str(t.counterpartyIban, 34),
-      mccCode: str(t.mccCode, 4, /^\d{0,4}$/),
-      kind,
-      category: ALL_CATEGORIES.includes(category) ? category : "Otros",
-      categoryLocked: t.categoryLocked === true,
-    });
+    transactions.push({ ...tx, kind, category: ALL_CATEGORIES.includes(category) ? category : "Otros", categoryLocked: t.categoryLocked === true });
   }
   const rules: Rule[] = raw.rules.slice(0, 5000).flatMap((r) => {
     if (!isObj(r)) return [];
@@ -246,12 +404,22 @@ export function parseBackup(json: string): AppData {
     if (!symbols.has(symbol) || !big(price).gt(0) || Number.isNaN(Date.parse(updatedAt))) return [];
     return [{ symbol, price, updatedAt }];
   });
+  // Formatos guardados: uno roto se descarta (son una comodidad), no invalida la copia entera
+  const rawProfiles = Array.isArray(raw.settings.importProfiles) ? raw.settings.importProfiles.slice(0, MAX_PROFILES) : [];
+  const importProfiles = rawProfiles.flatMap((p) => {
+    try {
+      return [validProfile(p)];
+    } catch {
+      return [];
+    }
+  });
   const settings: Settings = {
     ownIbans: strArray(raw.settings.ownIbans, 34).map(normIban).filter(Boolean),
     ownNames: strArray(raw.settings.ownNames, 300).map(normName).filter(Boolean),
     reviewedAccounts: raw.settings.reviewedAccounts === true,
     // Copias antiguas no tienen este campo: se usa el valor por defecto
     sellFee: typeof raw.settings.sellFee === "string" ? (validFee(raw.settings.sellFee) ?? DEFAULT_SELL_FEE) : DEFAULT_SELL_FEE,
+    importProfiles,
   };
   return reclassifyAll({ ...emptyData(), transactions: transactions.sort(byTs), rules, prices, settings });
 }

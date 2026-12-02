@@ -27,16 +27,39 @@ export interface MonthSummary {
   byCategory: { category: string; amount: number }[];
 }
 
+/**
+ * Saldo de todas tus cuentas al cierre de `month`, cuenta a cuenta: si el banco da el saldo de cada
+ * movimiento (CaixaBank), el último del mes; si no (Trade Republic, cuyo export trae todo el historial),
+ * la suma de sus movimientos desde el principio. Sumar movimientos de un banco cuyo export empieza a
+ * mitad de su historia daría un número sin sentido.
+ */
+export function balanceAt(txs: readonly Tx[], month: string): Big {
+  const last = new Map<string, { ts: string; v: Big }>();
+  const sums = new Map<string, Big>();
+  for (const t of txs) {
+    if (monthOf(t.date) > month) continue;
+    if (t.balance !== null) {
+      const prev = last.get(t.account);
+      if (!prev || t.ts > prev.ts) last.set(t.account, { ts: t.ts, v: big(t.balance) });
+    } else {
+      sums.set(t.account, (sums.get(t.account) ?? ZERO).plus(cashDelta(t)));
+    }
+  }
+  let total = ZERO;
+  for (const account of new Set([...last.keys(), ...sums.keys()])) {
+    total = total.plus(last.get(account)?.v ?? sums.get(account) ?? ZERO);
+  }
+  return total;
+}
+
 export function monthSummary(txs: readonly Tx[], month: string): MonthSummary {
   let income = ZERO;
   let spend = ZERO;
   let invested = ZERO;
-  let balance = ZERO;
   const byCat = new Map<string, Big>();
   for (const t of txs) {
     const m = monthOf(t.date);
     const v = cashDelta(t);
-    if (m <= month) balance = balance.plus(v);
     if (m !== month) continue;
     if (t.kind === "ingreso") income = income.plus(v);
     else if (t.kind === "gasto") {
@@ -54,7 +77,7 @@ export function monthSummary(txs: readonly Tx[], month: string): MonthSummary {
     spend: toEur(spend),
     invested: toEur(invested),
     saved: toEur(income.minus(spend)),
-    balanceEnd: toEur(balance),
+    balanceEnd: toEur(balanceAt(txs, month)),
     byCategory,
   };
 }
@@ -262,12 +285,14 @@ export function yearFigures(txs: readonly Tx[], year: number): YearFigures {
   const until = `${year + 1}-01-01`;
   const upTo = txs.filter((t) => t.date < until);
   const inYear = upTo.filter((t) => t.date.startsWith(`${year}-`));
-  // Por tipo de movimiento (no por categoría, que el usuario puede cambiar)
-  const pick = (re: RegExp) => inYear.filter((t) => re.test(t.type));
-  const interestRows = pick(/INTEREST/);
-  const dividendRows = pick(/DIVIDEND/);
+  // Por operación (no por categoría, que el usuario puede cambiar), venga del banco que venga
+  const pick = (op: Tx["op"]) => inYear.filter((t) => t.op === op);
+  const interestRows = pick("interest");
+  const dividendRows = pick("dividend");
   const gross = (rows: Tx[]) => rows.reduce((a, t) => a.plus(big(t.amount)), ZERO);
   const withheld = (rows: Tx[]) => rows.reduce((a, t) => a.plus(big(t.tax).abs()), ZERO);
+  // Retenciones que el banco cobra en un movimiento aparte (lo habitual en los intereses de una cuenta)
+  const separateWithholding = pick("withholding").reduce((a, t) => a.plus(cashDelta(t).abs()), ZERO);
 
   // El ledger necesita todo el histórico anterior (FIFO), pero años posteriores no influyen
   const ledger = buildLedger(upTo.filter((t) => t.symbol));
@@ -287,7 +312,7 @@ export function yearFigures(txs: readonly Tx[], year: number): YearFigures {
   }
   return {
     interest: gross(interestRows),
-    interestWithholding: withheld(interestRows),
+    interestWithholding: withheld(interestRows).plus(separateWithholding),
     dividends: gross(dividendRows),
     dividendsWithholding: withheld(dividendRows),
     gains,

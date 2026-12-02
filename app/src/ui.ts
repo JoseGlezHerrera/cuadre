@@ -1,7 +1,7 @@
 /** Estado de interfaz compartido: pestaña (con ruta en el hash), avisos, confirmaciones y formato. */
 import { computed, reactive, ref, shallowRef, watch } from "vue";
 import type { IconName } from "./icons";
-import type { ImportReport } from "./store";
+import type { ImportReport, PendingMapping } from "./store";
 
 export const TABS = ["resumen", "movimientos", "cartera", "renta", "ajustes"] as const;
 export type Tab = (typeof TABS)[number];
@@ -78,8 +78,9 @@ export function dismissSnack() {
 }
 export const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
-// ---------- Resultado de la última importación (se muestra en una hoja) ----------
+// ---------- Importación: archivo pendiente de mapear y resultado (cada uno en su hoja) ----------
 export const importReport = shallowRef<ImportReport | null>(null);
+export const pendingMapping = shallowRef<PendingMapping | null>(null);
 
 // ---------- Confirmación (sin window.confirm) ----------
 export interface ConfirmState {

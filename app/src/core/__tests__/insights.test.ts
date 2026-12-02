@@ -17,8 +17,9 @@ describe("datos de ejemplo", () => {
     expect(new Set(a.map((t) => t.id)).size).toBe(a.length);
   });
   it("se clasifican sin tipos desconocidos y con la cuenta propia marcada", () => {
-    const r = importRows({ ...emptyData(), settings: { ...emptyData().settings, ownIbans: [DEMO_OWN_IBAN] } }, demoTransactions(TODAY));
-    expect(r.unknownTypes).toEqual([]);
+    const rows = demoTransactions(TODAY);
+    expect(rows.filter((t) => t.op === "other")).toEqual([]);
+    const r = importRows({ ...emptyData(), settings: { ...emptyData().settings, ownIbans: [DEMO_OWN_IBAN] } }, rows);
     const own = r.data.transactions.filter((t) => t.counterpartyIban === DEMO_OWN_IBAN);
     expect(own.every((t) => t.kind === "interno")).toBe(true);
   });

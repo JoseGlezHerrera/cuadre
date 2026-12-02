@@ -6,10 +6,12 @@
  * Todo es ficticio: los IBAN empiezan por ES00 (dígitos de control inválidos), los ISIN por XX
  * (no es un país) y los identificadores por "demo-".
  */
-import type { RawTx } from "./csv";
-import type { PriceEntry } from "./types";
+import { fromTrRow, type TrRow } from "./import/tr";
+import type { PriceEntry, RawTx } from "./types";
 
 export const DEMO_PREFIX = "demo-";
+export const DEMO_SOURCE = "demo";
+export const DEMO_ACCOUNT = "Cuenta de ejemplo";
 export const DEMO_OWN_IBAN = "ES0000000000000000002222";
 export const DEMO_SYMBOLS = {
   etf: "XX0000000011",
@@ -40,11 +42,12 @@ const qty = (n: number) => n.toFixed(6).replace(/\.?0+$/, "");
 const pad = (n: number) => String(n).padStart(2, "0");
 
 interface Ctx {
-  rows: RawTx[];
+  rows: TrRow[];
   n: number;
 }
 
-function add(ctx: Ctx, date: string, hour: number, partial: Partial<RawTx> & Pick<RawTx, "type">): void {
+// La demo imita una cuenta de Trade Republic y pasa por el mismo traductor que un CSV real
+function add(ctx: Ctx, date: string, hour: number, partial: Partial<TrRow> & Pick<TrRow, "type">): void {
   ctx.n++;
   ctx.rows.push({
     id: `${DEMO_PREFIX}${pad(ctx.n).padStart(4, "0")}`,
@@ -197,7 +200,7 @@ export function demoTransactions(today = new Date()): RawTx[] {
       add(ctx, d(18), 16, { trCategory: "TRADING", type: "SELL", assetClass: "STOCK", name: "ACCION DEMO SA", symbol: DEMO_SYMBOLS.stock, shares: "4", price: "55", amount: "220", fee: "-1" });
     }
   }
-  return ctx.rows;
+  return ctx.rows.map((r) => fromTrRow(r, DEMO_SOURCE, DEMO_ACCOUNT));
 }
 
 /** Regla de ejemplo: el alquiler (transferencia) se clasifica como hogar. */

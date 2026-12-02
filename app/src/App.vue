@@ -5,9 +5,12 @@ import { computed, onBeforeUnmount, onMounted, watch } from "vue";
 import Icon from "./components/Icon.vue";
 import ImportButton from "./components/ImportButton.vue";
 import ImportReportSheet from "./components/ImportReportSheet.vue";
+import MappingSheet from "./components/MappingSheet.vue";
 import NavBar from "./components/NavBar.vue";
 import Sheet from "./components/Sheet.vue";
 import Snackbar from "./components/Snackbar.vue";
+import { importFrom } from "./importFlow";
+import { listenForSharedFiles } from "./native/shareIntent";
 import { store } from "./store";
 import { closeTop, confirmDialog, confirmState, errorText, initRouting, notify, openLayers, ui, type Tab } from "./ui";
 import AjustesView from "./views/AjustesView.vue";
@@ -73,6 +76,7 @@ async function removeDemo() {
 // Solo interceptamos «atrás» cuando hay algo que cerrar o no estamos en Resumen. En la raíz se
 // desactiva el manejador para que el sistema haga su animación de volver al inicio.
 let backHandle: PluginListenerHandle | null = null;
+let stopShare: (() => void) | null = null;
 const needsBack = computed(() => openLayers.value > 0 || ui.tab !== "resumen");
 watch(needsBack, (enabled) => {
   if (Capacitor.isNativePlatform()) CapApp.toggleBackButtonHandler({ enabled }).catch(() => undefined);
@@ -87,11 +91,20 @@ onMounted(async () => {
       if (ui.tab !== "resumen") selectTab("resumen");
     });
     await CapApp.toggleBackButtonHandler({ enabled: needsBack.value }).catch(() => undefined);
+    // «Compartir → Cuadre»: después de cargar los datos, para reconocer también los formatos guardados.
+    // Si la app se abrió desde «Compartir», el archivo estaba esperando y llega ahora.
+    stopShare = await listenForSharedFiles(
+      (read) => void importFrom(read),
+      (message) => notify(message, { kind: "error" }),
+    ).catch(() => null);
   }
   // Marca para la prueba de humo en emulador (CI); en release Capacitor no reenvía la consola
   console.info("cuadre:ready");
 });
-onBeforeUnmount(() => backHandle?.remove());
+onBeforeUnmount(() => {
+  backHandle?.remove();
+  stopShare?.();
+});
 </script>
 
 <template>
@@ -137,6 +150,7 @@ onBeforeUnmount(() => backHandle?.remove());
   </div>
 
   <Snackbar />
+  <MappingSheet />
   <ImportReportSheet />
   <Sheet :open="!!confirmState" :title="confirmState?.title ?? ''" @close="confirmState?.resolve(false)">
     <template v-if="confirmState">

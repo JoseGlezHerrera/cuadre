@@ -1,8 +1,21 @@
 # ── Datos personales: nunca al repo ─────────────────────────────────────────────
 # Exports de movimientos (CSV) y copias de seguridad de la app. Solo se versionan los ficheros de ejemplo inventados.
 *.csv
+*.tsv
 !app/src/core/__tests__/fixtures/*.csv
 !store/ejemplo-transacciones.csv
+# Exports de bancos en Excel y en formatos bancarios: tampoco. Solo los de ejemplo, inventados, de los tests
+*.xls
+*.xlsx
+*.ods
+*.ofx
+*.qif
+*.n43
+*.aeb43
+!app/src/core/import/__tests__/fixtures/*.csv
+!app/src/core/import/__tests__/fixtures/*.xls
+# Pruebas locales contra archivos reales: nunca al repo
+*.local.test.ts
 cuadre-copia-*.json
 finanzas-copia-*.json
 *.json.bak

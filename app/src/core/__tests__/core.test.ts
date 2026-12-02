@@ -2,7 +2,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { classify } from "../categorize";
-import { CsvError, parseTrCsv, tokenize, type RawTx } from "../csv";
+import { CsvError, tokenize } from "../import/csv";
+import { parseTrCsv } from "../import/tr";
 import {
   DataError,
   importRows,
@@ -17,11 +18,11 @@ import {
 import { Big } from "../money";
 import { buildLedger, isLossBlocked, xirr } from "../portfolio";
 import { detectSubscriptions, monthSummary, portfolioView, taxReport } from "../reports";
-import { emptyData, type AppData } from "../types";
+import { emptyData, type AppData, type RawTx } from "../types";
 
 const FIXTURE = readFileSync(join(__dirname, "fixtures", "sample.csv"), "utf8");
 const HEADER = FIXTURE.split("\n")[0];
-const OWN = { ownIbans: ["ES0000000000000000000001"], ownNames: [], reviewedAccounts: true, sellFee: "1" };
+const OWN = { ownIbans: ["ES0000000000000000000001"], ownNames: [], reviewedAccounts: true, sellFee: "1", importProfiles: [] };
 
 function loaded(): AppData {
   const { rows } = parseTrCsv(FIXTURE);
@@ -122,8 +123,7 @@ describe("importación", () => {
     expect(again.skipped).toBe(16);
   });
   it("avisa de tipos desconocidos", () => {
-    const r = parseTrCsv(csv(row({ type: "SOMETHING_NEW", amount: "3" }))).rows;
-    expect(importRows(emptyData(), r).unknownTypes).toEqual(["SOMETHING_NEW"]);
+    expect(parseTrCsv(csv(row({ type: "SOMETHING_NEW", amount: "3" }))).unknownTypes).toEqual(["SOMETHING_NEW"]);
   });
 });
 

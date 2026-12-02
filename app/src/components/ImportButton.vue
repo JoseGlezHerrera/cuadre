@@ -1,30 +1,22 @@
 <script setup lang="ts">
 import { Capacitor } from "@capacitor/core";
-import { ref } from "vue";
-import { readFileText, store } from "../store";
-import { errorText, importReport, notify, ui } from "../ui";
+import { importBusy as busy, importFrom } from "../importFlow";
+import { readFileBytes } from "../store";
 import Icon from "./Icon.vue";
 
 const props = defineProps<{ label?: string; variant?: "primary" | "tonal" | "ghost"; block?: boolean }>();
-const busy = ref(false);
-// En Android algunos gestores de archivos marcan el CSV con un tipo MIME raro: allí no se filtra y se valida el contenido
-const accept = Capacitor.isNativePlatform() ? undefined : ".csv,text/csv";
+// En Android algunos gestores de archivos marcan los CSV y Excel con tipos MIME raros: allí no se filtra
+// (se valida el contenido). En la web se sugieren los formatos que la app sabe leer.
+const accept = Capacitor.isNativePlatform()
+  ? undefined
+  : ".csv,.tsv,.txt,.xls,text/csv,text/plain,text/tab-separated-values,application/vnd.ms-excel";
 
-async function onFile(ev: Event) {
+function onFile(ev: Event) {
   const el = ev.target as HTMLInputElement;
   const file = el.files?.[0];
   el.value = "";
-  if (!file || busy.value) return;
-  busy.value = true;
-  try {
-    const report = await store.importCsvText(await readFileText(file), file.name);
-    importReport.value = report;
-    if (report.inserted && !store.months.value.includes(ui.month)) ui.month = store.months.value[0] ?? "";
-  } catch (e) {
-    notify(errorText(e), { kind: "error" });
-  } finally {
-    busy.value = false;
-  }
+  if (!file) return;
+  void importFrom(() => readFileBytes(file));
 }
 </script>
 
@@ -40,7 +32,7 @@ async function onFile(ev: Event) {
     />
     <Icon v-if="!busy" name="upload" :size="20" />
     <span v-else class="spinner" aria-hidden="true" />
-    <span class="btn-label">{{ busy ? "Importando…" : (props.label ?? "Importar CSV") }}</span>
+    <span class="btn-label">{{ busy ? "Importando…" : (props.label ?? "Importar movimientos") }}</span>
   </label>
 </template>
 

@@ -1,9 +1,12 @@
 /** Estado global de la app: datos en memoria + persistencia tras cada cambio. */
 import { computed, readonly, ref, shallowRef } from "vue";
-import { CsvError, MAX_FILE_BYTES, parseTrCsv } from "./core/csv";
 import * as ops from "./core/data";
+import { ImportError, MAX_FILE_BYTES, type InputFile } from "./core/import/bytes";
+import { parseWithProfile, type MappingSuggestion } from "./core/import/generic";
+import { analyzeFile } from "./core/import/index";
+import type { ImportParse, Table } from "./core/import/types";
 import { monthsAvailable } from "./core/reports";
-import { emptyData, type AppData } from "./core/types";
+import { emptyData, type AppData, type ImportProfile } from "./core/types";
 import { loadData, saveData, shareTextFile, wipeData, type LoadStatus } from "./storage";
 
 const data = shallowRef<AppData>(emptyData());
@@ -66,21 +69,82 @@ const yieldToUi = () =>
 
 export interface ImportReport {
   fileName: string;
+  source: string; // «Trade Republic», «CaixaBank», el nombre de un formato guardado
+  account: string;
   inserted: number;
   alreadyThere: number;
   duplicatesInFile: number;
   invalidCount: number;
   invalid: { line: number; reason: string }[];
   unknownTypes: string[];
+  warnings: string[];
+  ownIbansAdded: string[];
+  newAccount: boolean;
+  profileSaved: string | null;
   demoRemoved: boolean;
   from: string | null;
   to: string | null;
 }
 
+/** Archivo que necesita que el usuario diga qué es cada columna. */
+export interface PendingMapping {
+  fileName: string;
+  table: Table;
+  suggestion: MappingSuggestion;
+}
+export type ImportResult = { kind: "report"; report: ImportReport } | { kind: "mapping"; pending: PendingMapping };
+
+function checkFileSize(size: number) {
+  if (size > MAX_FILE_BYTES) throw new ImportError("El archivo pesa más de 10 MB: no parece un export de movimientos.");
+  if (size === 0) throw new ImportError("El archivo está vacío.");
+}
+
+/** Copias de seguridad (JSON). */
 export async function readFileText(file: File): Promise<string> {
-  if (file.size > MAX_FILE_BYTES) throw new CsvError("El archivo pesa más de 10 MB: no parece un export de movimientos.");
-  if (file.size === 0) throw new CsvError("El archivo está vacío.");
+  checkFileSize(file.size);
   return file.text();
+}
+
+/** Movimientos: los bytes tal cual; el importador decide la codificación y el formato por el contenido. */
+export async function readFileBytes(file: File): Promise<InputFile> {
+  checkFileSize(file.size);
+  return { name: file.name, bytes: new Uint8Array(await file.arrayBuffer()) };
+}
+
+function commitImport(parsed: ImportParse, fileName: string, profile: ImportProfile | null): Promise<ImportReport> {
+  if (!parsed.rows.length && parsed.invalidCount === 0) throw new ImportError("El archivo no contiene movimientos.");
+  return mutate((d) => {
+    const demoRemoved = ops.hasDemo(d);
+    let base = demoRemoved ? ops.removeDemo(d) : d;
+    if (profile) base = ops.saveProfile(base, profile);
+    const before = new Set(base.transactions.map((t) => t.id));
+    const out = ops.importParsed(base, parsed);
+    // Conceptos desconocidos: solo los de movimientos nuevos que no han resultado ser traspasos entre tus cuentas
+    const kindById = new Map(out.data.transactions.map((t) => [t.id, t.kind]));
+    const fresh = parsed.rows.filter((r) => !before.has(r.id));
+    const unknownTypes = parsed.unknownTypes.filter((u) => fresh.some((r) => r.sourceType === u && kindById.get(r.id) !== "interno"));
+    const dates = parsed.rows.map((r) => r.date).sort();
+    const report: ImportReport = {
+      fileName,
+      source: parsed.source,
+      account: parsed.account,
+      inserted: out.inserted,
+      alreadyThere: out.skipped,
+      duplicatesInFile: parsed.duplicatesInFile,
+      invalidCount: parsed.invalidCount,
+      invalid: parsed.invalid,
+      unknownTypes,
+      warnings: parsed.warnings,
+      ownIbansAdded: out.ownIbansAdded,
+      newAccount: out.newAccount,
+      profileSaved: profile?.name ?? null,
+      demoRemoved,
+      from: dates[0] ?? null,
+      to: dates[dates.length - 1] ?? null,
+    };
+    const changed = out.inserted > 0 || demoRemoved || !!profile || out.ownIbansAdded.length > 0;
+    return { next: changed ? out.data : null, result: report };
+  });
 }
 
 export const store = {
@@ -107,31 +171,30 @@ export const store = {
     });
   },
 
-  async importCsvText(text: string, fileName = ""): Promise<ImportReport> {
+  /**
+   * Cualquier archivo de movimientos (selector o «Compartir»): se importa directamente si es de un banco
+   * conocido o de un formato guardado; si no, devuelve lo necesario para preguntar qué es cada columna.
+   */
+  async importFile(file: InputFile): Promise<ImportResult> {
     await yieldToUi();
-    const parsed = parseTrCsv(text);
-    if (!parsed.rows.length && parsed.invalidCount === 0) {
-      throw new CsvError("El archivo no contiene movimientos.");
+    const a = analyzeFile(file, data.value.settings.importProfiles);
+    if (a.kind === "mapping") return { kind: "mapping", pending: { fileName: file.name, table: a.table, suggestion: a.suggestion } };
+    return { kind: "report", report: await commitImport(a.parse, file.name, null) };
+  },
+
+  /** Importa con el mapeo elegido por el usuario y, si quiere, lo recuerda para la próxima vez. */
+  async importMapped(pending: PendingMapping, profile: ImportProfile, remember: boolean): Promise<ImportReport> {
+    await yieldToUi();
+    const parsed = parseWithProfile(pending.table, profile, profile.headerRow);
+    if (!parsed.rows.length && parsed.invalidCount) {
+      // Un mapeo que no lee nada no se guarda: se pide corregirlo
+      throw new ImportError(`Con estas columnas no se puede leer ninguna fila (${parsed.invalid[0].reason}). Revisa el mapeo.`);
     }
-    return mutate((d) => {
-      const demoRemoved = ops.hasDemo(d);
-      const base = demoRemoved ? ops.removeDemo(d) : d;
-      const out = ops.importRows(base, parsed.rows);
-      const dates = parsed.rows.map((r) => r.date).sort();
-      const report: ImportReport = {
-        fileName,
-        inserted: out.inserted,
-        alreadyThere: out.skipped,
-        duplicatesInFile: parsed.duplicatesInFile,
-        invalidCount: parsed.invalidCount,
-        invalid: parsed.invalid,
-        unknownTypes: out.unknownTypes,
-        demoRemoved,
-        from: dates[0] ?? null,
-        to: dates[dates.length - 1] ?? null,
-      };
-      return { next: out.inserted || demoRemoved ? out.data : null, result: report };
-    });
+    return commitImport(parsed, pending.fileName, remember ? profile : null);
+  },
+
+  removeImportProfile(id: string) {
+    return commit((d) => ops.removeProfile(d, id), "Formato olvidado");
   },
 
   setCategory(id: string, category: string, applyToMerchant: boolean): Promise<number> {

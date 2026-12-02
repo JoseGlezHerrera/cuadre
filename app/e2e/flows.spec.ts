@@ -122,7 +122,8 @@ test.describe("flujos principales", () => {
     await page.getByRole("button", { name: /Exportar copia de seguridad/ }).click();
     const file = await (await download).path();
     const backup = JSON.parse(readFileSync(file!, "utf8"));
-    expect(backup.version).toBe(1);
+    expect(backup.version).toBe(2); // v2: modelo multibanco (las copias v1 se siguen pudiendo restaurar)
+    expect(backup.settings.importProfiles).toEqual([]);
     expect(backup.transactions).toHaveLength(16);
     expect(backup.settings.sellFee).toBe("2");
 
