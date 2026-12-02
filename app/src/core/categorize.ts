@@ -1,6 +1,5 @@
 /** Clasificación de movimientos: tipo (kind) y categoría. */
-import type { Kind, Rule, Settings } from "./types";
-import type { RawTx } from "./csv";
+import type { Kind, RawTx, Rule, Settings } from "./types";
 import { cashDelta } from "./money";
 
 export const SPEND_CATEGORIES = [
@@ -93,6 +92,18 @@ const KEYWORDS: [string, string][] = [
   ["ENDESA", "Hogar y suministros"],
   ["NATURGY", "Hogar y suministros"],
   ["IBERDROLA", "Hogar y suministros"],
+  // Genéricas: ayudan con bancos que no dan el código MCC del comercio (CaixaBank, CSV de otros bancos)
+  ["SUPERMERCADO", "Supermercado"],
+  ["SUPERMERCADOS", "Supermercado"],
+  ["FARMACIA", "Salud"],
+  ["GASOLINERA", "Transporte"],
+  ["ESTACION DE SERVICIO", "Transporte"],
+  ["PARKING", "Transporte"],
+  ["RESTAURANTE", "Restauración"],
+  ["CAFETERIA", "Restauración"],
+  ["GOOGLE", "Suscripciones y digital"],
+  ["APPLE.COM", "Suscripciones y digital"],
+  ["ANTHROPIC", "Suscripciones y digital"],
 ];
 
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -147,52 +158,56 @@ export interface Classification {
 }
 
 export function classify(t: RawTx, settings: Settings, rules: Rule[]): Classification {
-  const type = t.type.toUpperCase();
   const net = cashDelta(t);
   const merchant = merchantOf(t);
-
-  // 1. Dividendos (llevan ISIN pero son ingreso)
-  if (type.includes("DIVIDEND")) return { kind: "ingreso", category: "Dividendos" };
-
-  // 2. Inversión: trading, todo lo que lleve ISIN (IPO, planes, saveback, redondeo...)
-  if (t.trCategory === "TRADING" || t.symbol || type.includes("SAVINGS_PLAN") || type.includes("IPO")) {
-    return { kind: "inversion", category: "Inversión" };
+  switch (t.op) {
+    // Dividendos: llevan ISIN pero son ingreso
+    case "dividend":
+      return { kind: "ingreso", category: "Dividendos" };
+    // Retención cobrada aparte: resta de lo que rindió el ahorro
+    case "withholding":
+      return { kind: "ingreso", category: "Intereses" };
+    case "buy":
+    case "sell":
+    case "subscription":
+    case "invest_other":
+      return { kind: "inversion", category: "Inversión" };
   }
+  // Cualquier otra cosa con ISIN también es inversión (como antes de la v2)
+  if (t.symbol) return { kind: "inversion", category: "Inversión" };
 
-  // 3. Intereses
-  if (type.includes("INTEREST")) return { kind: "ingreso", category: "Intereses" };
-
-  // 4. Transferencias y domiciliaciones
-  if (type.includes("TRANSFER") || type.includes("SEPA") || type.includes("DIRECT_DEBIT")) {
-    if (isOwnCounterparty(t.counterpartyName, t.counterpartyIban, settings)) {
-      return { kind: "interno", category: "Interno" };
-    }
-    if (net.gte(0)) {
-      return { kind: "ingreso", category: ruleFor(merchant, rules, INCOME_CATEGORIES) ?? "Nómina e ingresos" };
-    }
-    return {
-      kind: "gasto",
-      category: ruleFor(merchant, rules, SPEND_CATEGORIES) ?? categoryFromKeywords(merchant) ?? "Transferencias",
-    };
+  switch (t.op) {
+    case "interest":
+      return { kind: "ingreso", category: "Intereses" };
+    case "transfer_in":
+    case "transfer_out":
+    case "direct_debit":
+      if (isOwnCounterparty(t.counterpartyName, t.counterpartyIban, settings)) {
+        return { kind: "interno", category: "Interno" };
+      }
+      if (net.gte(0)) {
+        return { kind: "ingreso", category: ruleFor(merchant, rules, INCOME_CATEGORIES) ?? "Nómina e ingresos" };
+      }
+      return {
+        kind: "gasto",
+        category: ruleFor(merchant, rules, SPEND_CATEGORIES) ?? categoryFromKeywords(merchant) ?? "Transferencias",
+      };
+    case "fee":
+      return { kind: "gasto", category: "Comisiones" };
+    // Cajero: retirar e ingresar efectivo se compensan dentro de «Efectivo»
+    case "cash":
+      return { kind: "gasto", category: "Efectivo" };
+    case "card":
+      return {
+        kind: "gasto",
+        category:
+          ruleFor(merchant, rules, SPEND_CATEGORIES) ??
+          categoryFromKeywords(merchant) ??
+          categoryFromMcc(t.mccCode) ??
+          "Otros",
+      };
   }
-
-  // 5. Comisiones de TR
-  if (/(^|_)FEE($|_)/.test(type)) return { kind: "gasto", category: "Comisiones" };
-
-  // 6. Tarjeta (compras, devoluciones, cajeros)
-  if (type.includes("CARD")) {
-    if (type.includes("ATM") || type.includes("WITHDRAWAL")) return { kind: "gasto", category: "Efectivo" };
-    return {
-      kind: "gasto",
-      category:
-        ruleFor(merchant, rules, SPEND_CATEGORIES) ??
-        categoryFromKeywords(merchant) ??
-        categoryFromMcc(t.mccCode) ??
-        "Otros",
-    };
-  }
-
-  // 7. Desconocido: por signo
+  // Desconocido: por signo
   if (net.lt(0)) return { kind: "gasto", category: ruleFor(merchant, rules, SPEND_CATEGORIES) ?? "Otros" };
   if (net.gt(0)) {
     return { kind: "ingreso", category: ruleFor(merchant, rules, INCOME_CATEGORIES) ?? "Otros ingresos" };
@@ -205,21 +220,4 @@ export function categoriesFor(kind: Kind): readonly string[] {
   if (kind === "gasto") return SPEND_CATEGORIES;
   if (kind === "ingreso") return INCOME_CATEGORIES;
   return [];
-}
-
-const KNOWN_TYPES = new Set([
-  "TRANSFER_INSTANT_INBOUND",
-  "TRANSFER_INSTANT_OUTBOUND",
-  "TRANSFER_INBOUND",
-  "TRANSFER_OUTBOUND",
-  "CARD_TRANSACTION",
-  "CARD_ORDERING_FEE",
-  "IPO_SUBSCRIPTION",
-  "BUY",
-  "SELL",
-]);
-
-/** Tipos que no reconocemos de forma específica (para avisar al usuario). */
-export function isUnknownType(t: RawTx, c: Classification): boolean {
-  return !KNOWN_TYPES.has(t.type) && (c.category === "Otros" || c.category === "Otros ingresos") && !t.type.includes("CARD");
 }

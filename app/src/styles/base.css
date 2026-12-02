@@ -315,6 +315,9 @@ button.row:active {
 .notice > span { flex: 1 1 10em; min-width: 0; }
 .notice > .btn { margin-left: auto; }
 .notice.error svg { color: var(--neg); }
+/* Información (no es un problema): tono de la marca */
+.notice.info { background: var(--primary-soft); }
+.notice.info svg { color: var(--primary); }
 
 /* ---------- Esqueleto de carga ---------- */
 .skeleton {

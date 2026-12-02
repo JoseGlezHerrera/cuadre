@@ -1,10 +1,12 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page } from "@playwright/test";
 
 const here = dirname(fileURLToPath(import.meta.url));
 export const SAMPLE_CSV = join(here, "..", "src", "core", "__tests__", "fixtures", "sample.csv");
+export const CAIXABANK_XLS = join(here, "..", "src", "core", "import", "__tests__", "fixtures", "caixabank-ejemplo.xls");
 export const HEADER = readFileSync(SAMPLE_CSV, "utf8").split("\n")[0];
 
 /** Fila CSV con valores por defecto (tarjeta de 1 €) sobre la cabecera real del export. */
@@ -128,3 +130,18 @@ export async function noHorizontalOverflow(page: Page) {
   });
   expect(problems, "desbordes o recortes horizontales").toEqual([]);
 }
+
+/** Infracciones graves o críticas de axe (WCAG 2.2 AA) en lo que se ve ahora. */
+export async function axe(page: Page) {
+  const r = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
+  return r.violations
+    .filter((v) => v.impact === "serious" || v.impact === "critical")
+    .map((v) => `${v.id} (${v.impact}): ${v.nodes.slice(0, 3).map((n) => n.target.join(" ")).join(" | ")}`);
+}
+
+/** Archivo en memoria para el selector. */
+export const memFile = (name: string, content: string | Buffer, mimeType = "text/csv") => ({
+  name,
+  mimeType,
+  buffer: Buffer.isBuffer(content) ? content : Buffer.from(content, "utf8"),
+});

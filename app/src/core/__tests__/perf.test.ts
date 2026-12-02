@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vitest";
-import { parseTrCsv } from "../csv";
+import { parseTrCsv } from "../import/tr";
 import { importRows } from "../data";
 import { detectSubscriptions, monthSummary, portfolioView, taxReport } from "../reports";
 import { emptyData } from "../types";

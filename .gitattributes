@@ -10,3 +10,6 @@
 *.jar binary
 *.jks binary
 *.keystore binary
+*.xls binary
+# Ejemplos de bancos: tal cual (Windows-1252 y CRLF a propósito, para probar codificaciones y finales de línea)
+app/src/core/import/__tests__/fixtures/* binary

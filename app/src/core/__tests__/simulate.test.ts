@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { parseTrCsv } from "../csv";
+import { parseTrCsv } from "../import/tr";
 import { importRows } from "../data";
 import { Big } from "../money";
 import { taxReport } from "../reports";
@@ -10,7 +10,7 @@ import { marginal, savingsBase, savingsTax } from "../tax-es";
 import { emptyData } from "../types";
 
 const FIXTURE = readFileSync(join(__dirname, "fixtures", "sample.csv"), "utf8");
-const OWN = { ownIbans: ["ES0000000000000000000001"], ownNames: [], reviewedAccounts: true, sellFee: "1" };
+const OWN = { ownIbans: ["ES0000000000000000000001"], ownNames: [], reviewedAccounts: true, sellFee: "1", importProfiles: [] };
 const txs = importRows({ ...emptyData(), settings: OWN }, parseTrCsv(FIXTURE).rows).data.transactions;
 const ACME = "US0000000001"; // 5 acc. por 100,50 € (lote del 3 feb)
 const NUEVA = "US0000000002"; // 2 acc. por 152,32 € (lote del 9 mar)

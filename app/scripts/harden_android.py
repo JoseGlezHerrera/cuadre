@@ -4,10 +4,25 @@ Idempotente: se puede ejecutar varias veces. Uso: python3 scripts/harden_android
 """
 import json
 import re
+import shutil
 from pathlib import Path
 
 ANDROID = Path(__file__).resolve().parent.parent / "android"
 MAIN = ANDROID / "app" / "src" / "main"
+NATIVE = Path(__file__).resolve().parent.parent / "native" / "android"
+PACKAGE_DIR = MAIN / "java" / "com" / "joseglezherrera" / "cuadre"
+
+# Tipos de archivo con los que Cuadre aparece en «Compartir» y en «Abrir con»: exports de movimientos
+# (CSV/TSV y Excel 97-2003). Ni texto plano ni binarios genéricos, para no salir al compartir cualquier cosa.
+SHARE_MIME_TYPES = (
+    "text/csv",
+    "text/comma-separated-values",
+    "text/x-csv",
+    "application/csv",
+    "application/x-csv",
+    "text/tab-separated-values",
+    "application/vnd.ms-excel",
+)
 
 
 def patch(path: Path, old: str, new: str) -> None:
@@ -109,6 +124,42 @@ def main() -> None:
         res / "values" / "styles.xml",
         '<style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">\n        <item name="android:background">@drawable/splash</item>',
         '<style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">\n        <item name="android:background">@drawable/splash</item>\n        <item name="windowSplashScreenBackground">@color/cuadre_splash</item>',
+    )
+
+    # «Compartir → Cuadre»: plugin nativo propio (su fuente vive en native/android) y filtros de intents
+    for java in NATIVE.glob("*.java"):
+        shutil.copyfile(java, PACKAGE_DIR / java.name)
+    patch(
+        PACKAGE_DIR / "MainActivity.java",
+        "import com.getcapacitor.BridgeActivity;\n\npublic class MainActivity extends BridgeActivity {}",
+        "import android.os.Bundle;\nimport com.getcapacitor.BridgeActivity;\n\n"
+        "public class MainActivity extends BridgeActivity {\n"
+        "    @Override\n"
+        "    protected void onCreate(Bundle savedInstanceState) {\n"
+        "        // Plugins propios (app/native/android): se registran antes de crear el puente\n"
+        "        registerPlugin(ShareIntentPlugin.class);\n"
+        "        super.onCreate(savedInstanceState);\n"
+        "    }\n"
+        "}",
+    )
+    mimes = "".join(f'                <data android:mimeType="{m}" />\n' for m in SHARE_MIME_TYPES)
+    patch(
+        manifest,
+        '                <category android:name="android.intent.category.LAUNCHER" />\n            </intent-filter>\n',
+        '                <category android:name="android.intent.category.LAUNCHER" />\n            </intent-filter>\n\n'
+        "            <!-- «Compartir → Cuadre» desde la app del banco o de Trade Republic (solo exports de movimientos) -->\n"
+        "            <intent-filter>\n"
+        '                <action android:name="android.intent.action.SEND" />\n'
+        '                <category android:name="android.intent.category.DEFAULT" />\n'
+        f"{mimes}"
+        "            </intent-filter>\n\n"
+        "            <!-- «Abrir con Cuadre» desde el gestor de archivos o las descargas (solo content://) -->\n"
+        "            <intent-filter>\n"
+        '                <action android:name="android.intent.action.VIEW" />\n'
+        '                <category android:name="android.intent.category.DEFAULT" />\n'
+        '                <data android:scheme="content" />\n'
+        f"{mimes}"
+        "            </intent-filter>\n",
     )
 
     gi = ANDROID / ".gitignore"

@@ -1,7 +1,8 @@
+import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { expect, test, type Page } from "@playwright/test";
-import { closeSheet, csv, csvRow, fixDate, goTab, importFile, noHorizontalOverflow, SAMPLE_CSV, watchErrors } from "./helpers";
+import { CAIXABANK_XLS, closeSheet, csv, csvRow, fixDate, goTab, importFile, noHorizontalOverflow, SAMPLE_CSV, watchErrors } from "./helpers";
 
 const file = (name: string, content: string | Buffer, mimeType = "text/csv") => ({
   name,
@@ -40,14 +41,18 @@ test.describe("modo adversario", () => {
     expect(errors).toEqual([]);
   });
 
-  test("archivos hostiles: binario, vacío, solo cabecera, demasiado grande y CSV de otro banco", async ({ page }) => {
+  test("archivos hostiles: binario, vacío, solo cabecera, demasiado grande, PDF, .xlsx, Excel dañado y texto cualquiera", async ({ page }) => {
+    const xls = readFileSync(CAIXABANK_XLS);
     const cases: [ReturnType<typeof file>, RegExp][] = [
-      [file("foto.png", Buffer.from([0x89, 0x50, 0x4e, 0x47, 0, 1, 2, 3, 0xff, 0xfe]), "image/png"), /No parece un export/],
+      [file("foto.png", Buffer.from([0x89, 0x50, 0x4e, 0x47, 0, 1, 2, 3, 0xff, 0xfe]), "image/png"), /No reconozco este archivo/],
       [file("vacio.csv", ""), /vacío/],
       [file("cabecera.csv", csv()), /no contiene movimientos/],
-      [file("otro.csv", "Fecha;Concepto;Importe\n01/01/2026;Café;-1,20"), /No parece un export/],
       [file("enorme.csv", Buffer.alloc(10 * 1024 * 1024 + 1, 0x61)), /más de 10 MB/],
       [file("comillas.csv", `${csv()}\n"sin cerrar,`), /Comillas sin cerrar/],
+      [file("extracto.pdf", "%PDF-1.7\n%âãÏÓ", "application/pdf"), /Es un PDF/],
+      [file("movimientos.xlsx", Buffer.from([0x50, 0x4b, 0x03, 0x04, 0x14, 0, 0, 0])), /\.xlsx/],
+      [file("roto.xls", xls.subarray(0, 1600), "application/vnd.ms-excel"), /dañado/],
+      [file("nota.txt", "Hola,\nesto no es un extracto", "text/plain"), /No parece un export de movimientos/],
     ];
     for (const [f, msg] of cases) {
       await importFile(page, f);

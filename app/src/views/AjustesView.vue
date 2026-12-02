@@ -43,6 +43,17 @@ const removeRule = (pattern: string, category: string) =>
     notify("Regla borrada", { action: { label: "Deshacer", run: () => store.undo().then(() => notify("Regla recuperada")) } });
   });
 
+const profiles = computed(() =>
+  [...store.data.value.settings.importProfiles].sort((a, b) => a.name.localeCompare(b.name, "es")),
+);
+const removeProfile = (id: string, name: string) =>
+  run(async () => {
+    await store.removeImportProfile(id);
+    notify(`Formato «${name}» olvidado`, {
+      action: { label: "Deshacer", run: () => store.undo().then(() => notify("Formato recuperado")) },
+    });
+  });
+
 const exportBackup = () =>
   run(async () => {
     await store.exportBackup();
@@ -102,10 +113,11 @@ async function wipe() {
           <span class="row-main">
             <span>Importar movimientos</span>
             <span class="muted xsmall">
-              En Trade Republic: Perfil, Extractos, Exportar transacciones. Puedes importar varias veces: lo repetido se ignora.
+              Trade Republic (CSV), CaixaBank o imagin (Excel) y el CSV o Excel de cualquier otro banco. También puedes
+              usar «Compartir» → Cuadre desde la app del banco. Lo repetido se ignora.
             </span>
           </span>
-          <ImportButton label="Elegir CSV" variant="tonal" class="small" />
+          <ImportButton label="Elegir archivo" variant="tonal" class="small" />
         </li>
         <li>
           <button class="row" type="button" :disabled="busy || !count" @click="exportBackup">
@@ -151,6 +163,26 @@ async function wipe() {
       <div class="section-head"><h2 id="s-accounts">Mis cuentas</h2></div>
       <p class="muted small pad">Lo que pasas entre tus propias cuentas no cuenta como gasto ni como ingreso.</p>
       <OwnAccounts />
+    </section>
+
+    <section class="section" aria-labelledby="s-formats">
+      <div class="section-head"><h2 id="s-formats">Formatos guardados</h2></div>
+      <p v-if="!profiles.length" class="panel muted small">
+        Cuando importes un archivo de un banco que la app no conoce y le digas qué es cada columna, el formato se guardará
+        aquí para que la próxima vez se importe solo.
+      </p>
+      <ul v-else class="group" data-testid="profiles">
+        <li v-for="f in profiles" :key="f.id" class="row">
+          <Icon name="doc" :size="22" />
+          <span class="row-main">
+            <span class="wrap">{{ f.name }}</span>
+            <span class="muted xsmall">Guardado el {{ new Date(f.createdAt).toLocaleDateString("es-ES", { dateStyle: "medium" }) }}</span>
+          </span>
+          <button class="icon-btn" type="button" :disabled="busy" :aria-label="`Olvidar el formato ${f.name}`" @click="removeProfile(f.id, f.name)">
+            <Icon name="trash" :size="20" />
+          </button>
+        </li>
+      </ul>
     </section>
 
     <section class="section" aria-labelledby="s-rules">
@@ -210,7 +242,7 @@ async function wipe() {
           <span class="row-main">
             <span>Cuadre {{ version }}</span>
             <span class="muted xsmall">
-              App independiente, sin relación con Trade Republic Bank GmbH. Los cálculos son orientativos y no son
+              App independiente, sin relación con Trade Republic, CaixaBank ni ningún otro banco. Los cálculos son orientativos y no son
               asesoramiento financiero ni fiscal. <a :href="SITE_URL" target="_blank" rel="noopener noreferrer">Web del proyecto</a>.
             </span>
           </span>

@@ -7,7 +7,7 @@
 import { Big, ZERO, big } from "./money";
 import type { Tx } from "./types";
 
-type LedgerTx = Pick<Tx, "id" | "ts" | "date" | "trCategory" | "type" | "name" | "symbol" | "shares" | "price" | "amount" | "fee" | "tax">;
+type LedgerTx = Pick<Tx, "id" | "ts" | "date" | "op" | "name" | "symbol" | "shares" | "price" | "amount" | "fee" | "tax">;
 
 export interface Lot {
   buyId: string;
@@ -52,17 +52,12 @@ export interface Ledger {
   warnings: string[];
 }
 
-const BUY_TYPE = /BUY|SAVINGS_PLAN|SAVEBACK|ROUND_UP/;
-
 export function isBuy(t: LedgerTx): boolean {
-  const ty = t.type.toUpperCase();
-  if (!t.symbol || ty.includes("IPO_SUBSCRIPTION") || ty.includes("SELL")) return false;
-  if (!big(t.shares).abs().gt(0)) return false;
-  return BUY_TYPE.test(ty) && (t.trCategory === "TRADING" || /SAVINGS_PLAN|SAVEBACK|ROUND_UP/.test(ty));
+  return t.op === "buy" && !!t.symbol && big(t.shares).abs().gt(0);
 }
 
 export function isSell(t: LedgerTx): boolean {
-  return !!t.symbol && t.type.toUpperCase().includes("SELL") && big(t.shares).abs().gt(0);
+  return t.op === "sell" && !!t.symbol && big(t.shares).abs().gt(0);
 }
 
 const grossValue = (t: LedgerTx): Big =>
@@ -132,7 +127,7 @@ export function buildLedger(txs: readonly LedgerTx[]): Ledger {
         gain: p.minus(b),
       });
       cashflows.push({ date: t.date, amount: proceeds });
-    } else if (t.type.toUpperCase().includes("IPO") && t.fee && !big(t.fee).eq(0)) {
+    } else if (t.op === "subscription" && t.fee && !big(t.fee).eq(0)) {
       pendingFees.set(t.symbol, (pendingFees.get(t.symbol) ?? ZERO).plus(big(t.fee).abs()));
     }
   }

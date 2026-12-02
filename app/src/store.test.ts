@@ -24,6 +24,13 @@ vi.mock("./storage", () => ({
 }));
 
 const CSV = readFileSync(join(__dirname, "core", "__tests__", "fixtures", "sample.csv"), "utf8");
+type Store = (typeof import("./store"))["store"];
+const bytes = (s: string) => new TextEncoder().encode(s);
+async function importText(store: Store, text: string, name = "export.csv") {
+  const r = await store.importFile({ name, bytes: bytes(text) });
+  if (r.kind !== "report") throw new Error("se esperaba un informe, no un mapeo");
+  return r.report;
+}
 
 describe("store", () => {
   beforeEach(() => {
@@ -36,7 +43,7 @@ describe("store", () => {
   it("modificaciones simultáneas no se pisan", async () => {
     const { store } = await import("./store");
     await store.init();
-    await store.importCsvText(CSV);
+    await importText(store, CSV);
     await Promise.all([
       store.setPrice("US0000000001", "40"),
       store.setCategory("t-006", "Ocio", true),
@@ -52,7 +59,7 @@ describe("store", () => {
   it("si falla el guardado, la pantalla no cambia y se informa", async () => {
     const { store } = await import("./store");
     await store.init();
-    await store.importCsvText(CSV);
+    await importText(store, CSV);
     disk.fail = true;
     await expect(store.setPrice("US0000000001", "40")).rejects.toThrow(/No se pudo guardar/);
     expect(store.data.value.prices).toHaveLength(0);
@@ -65,7 +72,7 @@ describe("store", () => {
   it("los datos persisten entre arranques y se pueden borrar", async () => {
     let { store } = await import("./store");
     await store.init();
-    await store.importCsvText(CSV);
+    await importText(store, CSV);
     vi.resetModules();
     ({ store } = await import("./store"));
     await store.init();
@@ -78,7 +85,7 @@ describe("store", () => {
   it("deshacer recupera el estado anterior y solo si nada cambió después", async () => {
     const { store } = await import("./store");
     await store.init();
-    await store.importCsvText(CSV);
+    await importText(store, CSV);
     const before = store.data.value;
     await store.setCategory("t-006", "Ocio", true);
     expect(store.lastUndo.value).toBe("Categoría cambiada");
@@ -95,10 +102,10 @@ describe("store", () => {
     const { store } = await import("./store");
     await store.init();
     expect(store.loadStatus.value).toBe("corrupt");
-    await expect(store.importCsvText(CSV)).rejects.toThrow(/no se pueden leer/);
+    await expect(importText(store, CSV)).rejects.toThrow(/no se pueden leer/);
     await store.wipe();
     expect(store.loadStatus.value).toBe("empty");
-    await store.importCsvText(CSV);
+    await importText(store, CSV);
     expect(store.data.value.transactions).toHaveLength(16);
   });
 
@@ -109,7 +116,7 @@ describe("store", () => {
     expect(store.isDemo.value).toBe(true);
     const n = store.data.value.transactions.length;
     expect(n).toBeGreaterThan(80);
-    const report = await store.importCsvText(CSV, "export.csv");
+    const report = await importText(store, CSV, "export.csv");
     expect(report.demoRemoved).toBe(true);
     expect(report.inserted).toBe(16);
     expect(store.isDemo.value).toBe(false);
@@ -122,7 +129,7 @@ describe("store", () => {
     const { store } = await import("./store");
     await store.init();
     const bad = CSV + '\n"2026-04-01T10:00:00Z","2026-04-01","DEFAULT","CASH","CARD_TRANSACTION","","X","","","","abc","","","EUR","","","","x","bad-1","","","",""';
-    const r = await store.importCsvText(bad, "x.csv");
+    const r = await importText(store, bad, "x.csv");
     expect(r.inserted).toBe(16);
     expect(r.invalidCount).toBe(1);
     expect(r.invalid[0].reason).toMatch(/número no válido/);
@@ -130,9 +137,58 @@ describe("store", () => {
     expect(r.to).toBe("2026-05-10");
   });
 
+  it("banco desconocido: pide el mapeo; al confirmarlo se importa y el formato se recuerda", async () => {
+    const { store } = await import("./store");
+    await store.init();
+    const csv = "Fecha;Concepto;Importe\n01/11/2026;CAFETERIA;-2,40\n02/11/2026;NOMINA EMPRESA;1.500,00";
+    const r = await store.importFile({ name: "banco.csv", bytes: bytes(csv) });
+    if (r.kind !== "mapping") throw new Error("se esperaba un mapeo");
+    expect(disk.saved).toBeNull(); // preguntar no guarda nada
+    const s = r.pending.suggestion;
+    const profile = { id: s.id, name: "Banco X", headerRow: s.headerRow, columns: s.columns, dateOrder: s.dateOrder, decimal: s.decimal, createdAt: "2026-12-01T00:00:00.000Z" };
+    const report = await store.importMapped(r.pending, profile, true);
+    expect(report).toMatchObject({ inserted: 2, profileSaved: "Banco X", account: "Banco X", source: "Banco X" });
+    expect(disk.saved!.settings.importProfiles).toEqual([profile]);
+    // La próxima vez, directo y sin duplicar lo que ya estaba
+    const again = await importText(store, `${csv}\n03/11/2026;PANADERIA;-1,10`, "banco-dic.csv");
+    expect(again).toMatchObject({ inserted: 1, alreadyThere: 2 });
+    await store.removeImportProfile(profile.id);
+    expect(disk.saved!.settings.importProfiles).toEqual([]);
+  });
+
+  it("un mapeo que no lee ninguna fila ni importa ni se guarda", async () => {
+    const { store } = await import("./store");
+    await store.init();
+    const r = await store.importFile({ name: "banco.csv", bytes: bytes("Fecha;Concepto;Importe\n01/11/2026;CAFE;-2,40") });
+    if (r.kind !== "mapping") throw new Error("se esperaba un mapeo");
+    const s = r.pending.suggestion;
+    const wrong = { id: s.id, name: "Banco X", headerRow: s.headerRow, columns: { ...s.columns, date: 1 }, dateOrder: s.dateOrder, decimal: s.decimal, createdAt: "2026-12-01T00:00:00.000Z" };
+    await expect(store.importMapped(r.pending, wrong, true)).rejects.toThrow(/ninguna fila/);
+    expect(disk.saved).toBeNull();
+  });
+
+  it("CaixaBank: informe con la cuenta, su IBAN marcado como tuyo y lo que no se reconoce", async () => {
+    const { store } = await import("./store");
+    await store.init();
+    const xlsBytes = new Uint8Array(readFileSync(join(__dirname, "core", "import", "__tests__", "fixtures", "caixabank-ejemplo.xls")));
+    const r = await store.importFile({ name: "Movimientos_cuenta.xls", bytes: xlsBytes });
+    if (r.kind !== "report") throw new Error("se esperaba un informe");
+    expect(r.report).toMatchObject({
+      source: "CaixaBank",
+      account: "CaixaBank ···3456",
+      inserted: 15,
+      ownIbansAdded: ["ES2221009999000000123456"],
+      unknownTypes: ["Tarjeta"],
+      warnings: [],
+      from: "2026-11-02",
+      to: "2026-11-30",
+    });
+    expect(disk.saved!.settings.ownIbans).toEqual(["ES2221009999000000123456"]);
+  });
+
   it("archivos vacíos o sin movimientos dan error claro", async () => {
     const { store } = await import("./store");
     await store.init();
-    await expect(store.importCsvText(CSV.split("\n")[0])).rejects.toThrow(/no contiene movimientos/);
+    await expect(importText(store, CSV.split("\n")[0])).rejects.toThrow(/no contiene movimientos/);
   });
 });

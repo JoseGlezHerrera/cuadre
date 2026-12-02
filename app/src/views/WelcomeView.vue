@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Capacitor } from "@capacitor/core";
 import { ref } from "vue";
 import Icon from "../components/Icon.vue";
 import ImportButton from "../components/ImportButton.vue";
@@ -6,6 +7,8 @@ import { store } from "../store";
 import { errorText, notify, ui } from "../ui";
 
 const busy = ref(false);
+// «Compartir → Cuadre» solo existe en la app de Android
+const native = Capacitor.isNativePlatform();
 async function demo() {
   busy.value = true;
   try {
@@ -26,13 +29,13 @@ async function demo() {
     <div class="intro">
       <p class="lead figure">¿Te cuadran las cuentas?</p>
       <p class="muted">
-        Importa el archivo de movimientos de Trade Republic y verás en qué se va tu dinero, cómo va tu cartera y
-        cuánto te tocaría pagar en la Renta si vendes.
+        Importa los movimientos de tu banco o de Trade Republic y verás en qué se va tu dinero, cómo va tu cartera
+        y cuánto te tocaría pagar en la Renta si vendes.
       </p>
     </div>
 
     <div class="actions">
-      <ImportButton label="Importar mi CSV" block />
+      <ImportButton label="Importar mis movimientos" block />
       <button class="btn tonal block" type="button" :disabled="busy" data-testid="load-demo" @click="demo">
         <Icon name="sparkle" :size="20" />
         Probar con datos de ejemplo
@@ -40,17 +43,26 @@ async function demo() {
     </div>
 
     <section class="steps panel" aria-labelledby="steps-title">
-      <h2 id="steps-title">Cómo sacar el CSV de Trade Republic</h2>
-      <ol>
-        <li>Abre la app de Trade Republic y entra en tu perfil.</li>
-        <li>Ve a Extractos y elige Exportar transacciones, mejor desde que abriste la cuenta.</li>
-        <li>Guarda el archivo en el móvil y pulsa «Importar mi CSV».</li>
-      </ol>
+      <h2 id="steps-title">De dónde sacar tus movimientos</h2>
+      <ul>
+        <li>
+          <strong>Trade Republic:</strong> en tu perfil, Extractos, Exportar transacciones (mejor desde que abriste la
+          cuenta).
+        </li>
+        <li><strong>CaixaBank o imagin:</strong> descarga los movimientos de la cuenta en Excel desde la banca online.</li>
+        <li>
+          <strong>Otro banco:</strong> su CSV o Excel de movimientos. La primera vez te preguntaré qué es cada columna y
+          lo recordaré.
+        </li>
+      </ul>
+      <p v-if="native" class="muted small">
+        Atajo: en la app del banco, pulsa «Compartir» sobre el archivo exportado y elige Cuadre.
+      </p>
     </section>
 
     <p class="privacy muted small">
       <Icon name="lock" :size="18" />
-      <span>Todo se procesa en este dispositivo: sin cuentas, sin servidores y sin analítica. App independiente, sin relación con Trade Republic.</span>
+      <span>Todo se procesa en este dispositivo: sin cuentas, sin servidores y sin analítica. App independiente, sin relación con ningún banco.</span>
     </p>
   </section>
 </template>
@@ -80,7 +92,7 @@ async function demo() {
   display: grid;
   gap: 10px;
 }
-.steps ol {
+.steps ul {
   margin: 0;
   padding-left: 1.3em;
   display: grid;

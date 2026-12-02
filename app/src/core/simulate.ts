@@ -84,9 +84,7 @@ function parsePositive(v: string, what: string): Big {
 export function hasRecurringBuys(txs: readonly Tx[], symbol: string, date: string): boolean {
   const from = addMonths(date, -3);
   const recent = txs.filter((t) => t.symbol === symbol && t.date >= from && t.date <= date && big(t.shares).gt(0));
-  const planLike = recent.some(
-    (t) => /SAVINGS_PLAN/i.test(t.type) || /savings plan|sparplan|plan de inversi/i.test(t.description),
-  );
+  const planLike = recent.some((t) => t.recurring);
   return planLike || new Set(recent.map((t) => t.date.slice(0, 7))).size >= 2;
 }
 
