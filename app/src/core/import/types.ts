@@ -34,6 +34,15 @@ export interface Preset {
   parse(table: Table): ImportParse;
 }
 
+/** Formato de texto que no es una tabla (Norma 43; en el futuro OFX, CAMT.053...). */
+export interface DocumentImporter {
+  id: string;
+  label: string;
+  /** Seguridad de que el texto es de este formato: 0 = no; 1 = seguro. */
+  detect(text: string): number;
+  parse(text: string): ImportParse;
+}
+
 export const MAX_INVALID_SHOWN = 50;
 
 /** Acumula filas válidas y errores por fila (sin que un error tumbe la importación entera). */

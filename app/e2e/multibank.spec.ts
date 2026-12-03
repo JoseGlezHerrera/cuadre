@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { axe, CAIXABANK_XLS, closeSheet, fixDate, goTab, importFile, memFile, noHorizontalOverflow, SAMPLE_CSV, watchErrors } from "./helpers";
+import { axe, CAIXABANK_N43, CAIXABANK_XLS, closeSheet, fixDate, goTab, importFile, memFile, noHorizontalOverflow, SAMPLE_CSV, watchErrors } from "./helpers";
 
 // Banco inventado que la app no conoce: cabecera en español, decimales con coma y saldo
 const BANK_X = "Fecha;Concepto;Importe;Saldo\n01/11/2026;CAFETERIA CENTRAL;-2,40;97,60\n02/11/2026;NOMINA EMPRESA;1.500,00;1.597,60";
@@ -26,7 +26,7 @@ test.describe("varios bancos", () => {
     const dialog = page.getByRole("dialog");
     await expect(dialog).toContainText("15 movimientos nuevos");
     await expect(page.getByTestId("import-account")).toContainText("CaixaBank ···3456");
-    await expect(page.getByTestId("import-own-iban")).toContainText("ES22 •••• 3456");
+    await expect(page.getByTestId("import-own-iban")).toContainText("ES19 •••• 3456");
     await expect(dialog).toContainText("aún no sabe interpretar (Tarjeta)");
     await dialog.getByRole("button", { name: "Ver movimientos" }).click();
     await expect(page).toHaveURL(/#\/movimientos$/);
@@ -38,6 +38,18 @@ test.describe("varios bancos", () => {
     await expect(detail).toContainText("CRV*SUPERMERCADO EL PINO");
     await closeSheet(page);
     // Reimportar el mismo archivo no duplica nada
+    await importFile(page, CAIXABANK_XLS);
+    await expect(page.getByRole("dialog")).toContainText("No había movimientos nuevos");
+  });
+
+  test("Norma 43: se importa sola y no duplica lo que ya llegó en Excel", async ({ page }) => {
+    await importFile(page, CAIXABANK_N43);
+    await expect(page.getByTestId("mapping-sheet")).toHaveCount(0);
+    await expect(page.getByRole("dialog")).toContainText("15 movimientos nuevos");
+    await expect(page.getByTestId("import-account")).toContainText("CaixaBank ···3456");
+    await expect(page.getByTestId("import-own-iban")).toContainText("ES19 •••• 3456");
+    await closeSheet(page);
+    // El mismo extracto en Excel: ya estaba todo
     await importFile(page, CAIXABANK_XLS);
     await expect(page.getByRole("dialog")).toContainText("No había movimientos nuevos");
   });

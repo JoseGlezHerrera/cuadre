@@ -9,7 +9,7 @@ import { emptyData, type AppData, type ImportProfile, type RawTx, type Tx } from
 
 const TR_CSV = readFileSync(join(__dirname, "fixtures", "sample.csv"), "utf8");
 const CAIXA = new Uint8Array(readFileSync(join(__dirname, "..", "import", "__tests__", "fixtures", "caixabank-ejemplo.xls")));
-const CAIXA_IBAN = "ES2221009999000000123456";
+const CAIXA_IBAN = "ES1921009999110000123456";
 
 const caixa = () => {
   const a = analyzeFile({ name: "c.xls", bytes: CAIXA }, []);

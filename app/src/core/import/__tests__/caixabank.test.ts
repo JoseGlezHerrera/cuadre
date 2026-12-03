@@ -20,7 +20,7 @@ const csvTable = (): Table => {
   const { text } = decodeText(fixture("caixabank-ejemplo.csv"));
   return { rows: tokenize(text, sniffDelimiter(text)), format: "csv" };
 };
-const IBAN = "ES2221009999000000123456";
+const IBAN = "ES1921009999110000123456";
 const byConcept = (rows: RawTx[], c: string) => rows.filter((r) => r.sourceType === c);
 
 describe("CaixaBank", () => {
@@ -68,7 +68,7 @@ describe("CaixaBank", () => {
     const p = caixabankPreset.parse(xlsTable());
     expect(byConcept(p.rows, "CRV*FARMACIA CENTRAL")[0]).toMatchObject({ name: "FARMACIA CENTRAL", counterpartyName: "" });
     expect(byConcept(p.rows, "RECIBO LUZ")[0]).toMatchObject({ name: "ELECTRICA DEMO SA", counterpartyName: "ELECTRICA DEMO SA" });
-    expect(byConcept(p.rows, "BIZUM")[0]).toMatchObject({ name: "PEDRO PRUEBA", description: "BIZUM" });
+    expect(byConcept(p.rows, "BIZUM")[0]).toMatchObject({ name: "PEDRO PEÑA PRUEBA", description: "BIZUM" });
     expect(byConcept(p.rows, "Tarjeta")[0]).toMatchObject({ name: "Tarjeta", description: "LAURA EJEMPLO PRUEBA" });
   });
 

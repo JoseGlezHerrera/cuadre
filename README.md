@@ -3,7 +3,7 @@
 [![CI](https://github.com/JoseGlezHerrera/cuadre/actions/workflows/ci.yml/badge.svg)](https://github.com/JoseGlezHerrera/cuadre/actions/workflows/ci.yml)
 [![Pages](https://github.com/JoseGlezHerrera/cuadre/actions/workflows/pages.yml/badge.svg)](https://joseglezherrera.github.io/cuadre/)
 
-App de finanzas personales que lee tus movimientos (**Trade Republic**, **CaixaBank / imagin** o el CSV o Excel de **cualquier banco**) y te dice cuánto te ha sobrado cada mes, cuánto ganarías si vendes hoy y cuánto pagarás en la Renta.
+App de finanzas personales que lee tus movimientos (**Trade Republic**, **CaixaBank / imagin**, la **Norma 43** de cualquier banco español o el CSV o Excel de **cualquier banco**) y te dice cuánto te ha sobrado cada mes, cuánto ganarías si vendes hoy y cuánto pagarás en la Renta.
 
 Funciona **sin servidor y sin conexión**: los archivos se procesan en el propio dispositivo y los datos no salen de él.
 
@@ -15,7 +15,7 @@ Funciona **sin servidor y sin conexión**: los archivos se procesan en el propio
 
 ## Qué hace
 
-- **Varios bancos**: Trade Republic (CSV) y CaixaBank o imagin (Excel o CSV) se reconocen solos; para cualquier otro banco, la primera vez dices qué columna es qué y el formato se recuerda. En Android, «Compartir → Cuadre» desde la app del banco importa el archivo sin buscarlo en Descargas.
+- **Varios bancos**: Trade Republic (CSV), CaixaBank o imagin (Excel o CSV) y la Norma 43 (cuaderno 43 de la AEB) de cualquier banco español se reconocen solos; para cualquier otro banco, la primera vez dices qué columna es qué y el formato se recuerda. En Android, «Compartir → Cuadre» desde la app del banco importa el archivo sin buscarlo en Descargas.
 - **Resumen del mes**: lo que te ha sobrado (o faltado), ingresos frente a gastos, invertido, saldo, los últimos 6 meses y avisos útiles («Restauración: un 77 % más que tu media»).
 - **Movimientos**: buscador, filtros, totales por día, categorías automáticas (MCC y palabras clave) que puedes corregir y convertir en reglas, y «deshacer».
 - **Cuentas propias**: los traspasos entre tus cuentas no cuentan como gasto ni como ingreso. El IBAN de un extracto de CaixaBank se marca solo como tuyo, y si un lado de un traspaso ya es interno, su otro lado en otra cuenta tuya (mismo importe, ±4 días) también.
@@ -53,11 +53,11 @@ Requisitos: Node ≥ 22.18 (ejecuta TypeScript directamente) y, para Android, An
 cd app
 npm ci --ignore-scripts
 npm run dev              # http://localhost:5173 (en web, los datos van a IndexedDB)
-npm test                 # 241 pruebas unitarias (importadores, .xls, FIFO, Renta, copias, fuzz, rendimiento)
+npm test                 # 250 pruebas unitarias (importadores, .xls, FIFO, Renta, copias, fuzz, rendimiento)
 npm run typecheck        # vue-tsc, también las pruebas y los scripts
 npm run build:site       # build de la app + web completa en ../site-dist
 npx playwright install chromium   # solo la primera vez
-npm run test:e2e         # 88 pruebas E2E en móvil (Pixel 7) y escritorio, sobre el build real
+npm run test:e2e         # 90 pruebas E2E en móvil (Pixel 7) y escritorio, sobre el build real
 npm run store:screenshots && python3 scripts/make_web_images.py   # capturas de Play y de la web
 ```
 
@@ -67,12 +67,12 @@ Todo el núcleo (Resumen, Movimientos, Cartera, Renta, simulador) trabaja con un
 
 Un archivo entra siempre por el mismo sitio (`src/core/import/index.ts`), lo elijas con «Importar» o llegue por «Compartir»:
 
-1. **Qué es, por su contenido** (no por la extensión): Excel 97-2003 (lector OLE2/BIFF8 propio, sin dependencias), texto en UTF-8, UTF-16 o Windows-1252 con cualquier separador, o algo que no se puede leer (PDF, `.xlsx`, una web disfrazada de Excel, Norma 43, OFX, CAMT.053), con un mensaje que dice qué hacer.
+1. **Qué es, por su contenido** (no por la extensión): Norma 43, Excel 97-2003 (lector OLE2/BIFF8 propio, sin dependencias), texto en UTF-8, UTF-16 o Windows-1252 con cualquier separador, o algo que no se puede leer (PDF, `.xlsx`, una web disfrazada de Excel, OFX, CAMT.053), con un mensaje que dice qué hacer.
 2. **Formatos que ya enseñaste a la app**: se reconocen por su cabecera y se usan tal cual.
-3. **Bancos conocidos** (`PRESETS`): Trade Republic y CaixaBank, que se reconocen solos.
+3. **Bancos conocidos** (`PRESETS`): Trade Republic y CaixaBank, que se reconocen solos. La **Norma 43** (`n43.ts`, posiciones del cuaderno 43 de AEB/CECA/UNACC de junio de 2012) lee varias cuentas por fichero, reconstruye el IBAN con sus dígitos de control, deduce la operación del concepto común y comprueba que saldo inicial + movimientos = saldo final (y los totales del registro 33): si no cuadra, importa pero avisa y no da saldos.
 4. Si no, **mapeo de columnas** con una propuesta automática y vista previa; se guarda en el dispositivo, en las copias de seguridad, y se puede olvidar en Ajustes.
 
-Para añadir un banco que exporta una tabla (BBVA, Santander, ING, Revolut, N26...): un `Preset` como `caixabank.ts` (detectar la cabecera → filas canónicas), con un fixture **inventado** y sus pruebas. Para un estándar que no es una tabla (Norma 43, OFX, CAMT.053): un `DocumentImporter` en `DOCUMENTS`. Los extractos sin id por movimiento reciben uno estable a partir de su contenido, así reimportar un periodo que se solapa no duplica nada.
+Para añadir un banco que exporta una tabla (BBVA, Santander, ING, Revolut, N26...): un `Preset` como `caixabank.ts` (detectar la cabecera → filas canónicas), con un fixture **inventado** y sus pruebas. Para un estándar que no es una tabla (Norma 43, OFX, CAMT.053): un `DocumentImporter` en `DOCUMENTS`. Los extractos sin id por movimiento reciben uno estable a partir de su contenido, así reimportar un periodo que se solapa no duplica nada. Y si el mismo extracto llega en dos formatos (el Excel y la Norma 43 de CaixaBank), se reconoce por cuenta, día e importe, contando repeticiones.
 
 **Android**: el plugin `ShareIntent` (`native/android/ShareIntentPlugin.java`) hace que Cuadre aparezca en «Compartir» y en «Abrir con» para CSV, TSV y Excel 97-2003. Solo acepta `content://` de otra app, como mucho 10 MB, y lo lee en un hilo aparte; no pide permisos de almacenamiento.
 
@@ -142,7 +142,7 @@ Si regeneras `android/` (`npx cap add android`), vuelve a aplicar `python3 scrip
 
 - Los exports no traen cotizaciones: el precio actual se introduce a mano.
 - Algunos tipos de movimiento no aparecían en los archivos de prueba. Si al importar ves «movimientos que la app aún no sabe interpretar», se cuentan como gasto o ingreso según su signo; para reconocerlos hay que añadirlos en `src/core/import/tr.ts` (códigos de Trade Republic) o `src/core/import/infer.ts` (conceptos de extractos bancarios).
-- Aún no se leen `.xlsx` (BBVA y Santander suelen exportar así), Norma 43, OFX ni CAMT.053: se reconocen y se explica cómo exportar en CSV o `.xls`.
+- Aún no se leen `.xlsx` (BBVA y Santander suelen exportar así), OFX ni CAMT.053: se reconocen y se explica cómo exportar en CSV o `.xls`.
 - La versión web no aparece en «Compartir» (haría falta un service worker); en la web se usa «Importar».
 - La regla de los 2 meses es una aproximación: mismo ISIN y compras en los 2 meses anteriores o posteriores, sin contar los lotes vendidos.
 - IRPF para residentes en territorio común. No incluye pérdidas de años anteriores, la deducción por doble imposición de dividendos extranjeros ni la horquilla de precios del mercado.

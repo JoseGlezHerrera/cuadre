@@ -177,13 +177,13 @@ describe("store", () => {
       source: "CaixaBank",
       account: "CaixaBank ···3456",
       inserted: 15,
-      ownIbansAdded: ["ES2221009999000000123456"],
+      ownIbansAdded: ["ES1921009999110000123456"],
       unknownTypes: ["Tarjeta"],
       warnings: [],
       from: "2026-11-02",
       to: "2026-11-30",
     });
-    expect(disk.saved!.settings.ownIbans).toEqual(["ES2221009999000000123456"]);
+    expect(disk.saved!.settings.ownIbans).toEqual(["ES1921009999110000123456"]);
   });
 
   it("archivos vacíos o sin movimientos dan error claro", async () => {
