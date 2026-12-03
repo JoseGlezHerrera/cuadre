@@ -186,6 +186,21 @@ describe("store", () => {
     expect(disk.saved!.settings.ownIbans).toEqual(["ES1921009999110000123456"]);
   });
 
+  it("el informe avisa de los huecos entre importaciones (los de dentro del archivo los avisa el importador)", async () => {
+    const { store } = await import("./store");
+    await store.init();
+    const csv = readFileSync(join(__dirname, "core", "import", "__tests__", "fixtures", "caixabank-ejemplo.csv")).toString("latin1").split("\r\n");
+    const part = (keep: (d: number) => boolean) =>
+      new Uint8Array(Buffer.from([...csv.slice(0, 3), ...csv.slice(3).filter((l) => l && keep(Number(l.slice(0, 2))))].join("\r\n"), "latin1"));
+    const first = await store.importFile({ name: "a.csv", bytes: part((d) => d <= 12) });
+    if (first.kind !== "report") throw new Error("se esperaba un informe");
+    expect(first.report.accounts).toEqual([{ account: "CaixaBank ···3456", lastDate: "2026-11-12", withBalance: true, gaps: [] }]);
+    const second = await store.importFile({ name: "b.csv", bytes: part((d) => d >= 20) });
+    if (second.kind !== "report") throw new Error("se esperaba un informe");
+    expect(second.report.accounts[0].gaps).toEqual([{ after: "2026-11-12", before: "2026-11-20" }]);
+    expect(second.report.warnings).toEqual([]);
+  });
+
   it("archivos vacíos o sin movimientos dan error claro", async () => {
     const { store } = await import("./store");
     await store.init();

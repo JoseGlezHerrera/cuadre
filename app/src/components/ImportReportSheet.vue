@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { store } from "../store";
-import { dateShort, importReport, maskIban, ui } from "../ui";
+import { dateShort, dayMonth, importReport, maskIban, ui } from "../ui";
 import Icon from "./Icon.vue";
 import Sheet from "./Sheet.vue";
 
@@ -62,6 +62,16 @@ function goMovements() {
           </li>
         </ul>
       </details>
+
+      <template v-for="a in r.accounts" :key="a.account">
+        <div v-for="g in a.gaps" :key="g.after + g.before" class="notice" data-testid="import-gap">
+          <Icon name="alert" :size="20" />
+          <span>
+            Faltan movimientos de {{ a.account }} entre el {{ dayMonth(g.after) }} y el {{ dayMonth(g.before) }}: el saldo
+            no cuadra con lo que ya tenías. Importa también ese periodo y se completará.
+          </span>
+        </div>
+      </template>
 
       <div v-for="w in r.warnings" :key="w" class="notice">
         <Icon name="alert" :size="20" />

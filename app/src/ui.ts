@@ -156,6 +156,14 @@ export const monthShort = (m: string) =>
   cap(new Date(`${m}-15T12:00:00Z`).toLocaleDateString("es-ES", { month: "short", timeZone: "UTC" }).replace(".", ""));
 export const dayLabel = (d: string) =>
   cap(new Date(`${d}T12:00:00Z`).toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }));
+/** «30 nov» (con el año si no es el actual). */
+export const dayMonth = (d: string, today = new Date()) =>
+  new Date(`${d}T12:00:00Z`).toLocaleDateString("es-ES", {
+    day: "numeric",
+    month: "short",
+    ...(d.slice(0, 4) === String(today.getFullYear()) ? {} : { year: "numeric" }),
+    timeZone: "UTC",
+  });
 export const dateShort = (d: string) =>
   new Date(`${d}T12:00:00Z`).toLocaleDateString("es-ES", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 export const maskIban = (iban: string) => (iban.length > 8 ? `${iban.slice(0, 4)} •••• ${iban.slice(-4)}` : iban);

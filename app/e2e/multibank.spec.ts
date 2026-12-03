@@ -1,5 +1,6 @@
+import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
-import { axe, BANK_XLSX, CAIXABANK_N43, CAIXABANK_XLS, closeSheet, fixDate, goTab, importFile, memFile, noHorizontalOverflow, SAMPLE_CSV, watchErrors } from "./helpers";
+import { axe, BANK_XLSX, CAIXABANK_CSV, CAIXABANK_N43, CAIXABANK_XLS, closeSheet, fixDate, goTab, importFile, memFile, noHorizontalOverflow, SAMPLE_CSV, watchErrors } from "./helpers";
 
 // Banco inventado que la app no conoce: cabecera en español, decimales con coma y saldo
 const BANK_X = "Fecha;Concepto;Importe;Saldo\n01/11/2026;CAFETERIA CENTRAL;-2,40;97,60\n02/11/2026;NOMINA EMPRESA;1.500,00;1.597,60";
@@ -68,6 +69,31 @@ test.describe("varios bancos", () => {
     // La segunda vez, directo
     await importFile(page, BANK_XLSX);
     await expect(page.getByRole("dialog")).toContainText("No había movimientos nuevos");
+  });
+
+  test("estado de cada cuenta: al día hasta, y el hueco entre dos importaciones hasta que se completa", async ({ page }) => {
+    // Dos exports de CaixaBank sacados del de ejemplo (Windows-1252): hasta el 12 y desde el 20 de noviembre
+    const lines = readFileSync(CAIXABANK_CSV).toString("latin1").split("\r\n");
+    const day = (l: string) => Number(l.slice(0, 2));
+    const part = (keep: (d: number) => boolean) =>
+      Buffer.from([...lines.slice(0, 3), ...lines.slice(3).filter((l) => l && keep(day(l)))].join("\r\n"), "latin1");
+    await importFile(page, memFile("hasta-el-12.csv", part((d) => d <= 12)));
+    await expect(page.getByRole("dialog")).toContainText("7 movimientos nuevos");
+    await expect(page.getByTestId("import-gap")).toHaveCount(0);
+    await closeSheet(page);
+    await importFile(page, memFile("desde-el-20.csv", part((d) => d >= 20)));
+    await expect(page.getByTestId("import-gap")).toContainText("Faltan movimientos de CaixaBank ···3456 entre el 12 nov y el 20 nov");
+    await closeSheet(page);
+    await goTab(page, "ajustes");
+    const status = page.getByTestId("account-status");
+    await expect(status).toContainText("Al día hasta el 30 nov");
+    await expect(status).toContainText("Faltan movimientos entre el 12 nov y el 20 nov");
+    // Con el export completo se rellena el hueco (y no se duplica nada)
+    await importFile(page, CAIXABANK_CSV);
+    await expect(page.getByRole("dialog")).toContainText("2 movimientos nuevos");
+    await closeSheet(page);
+    await expect(status).toContainText("15 movimientos");
+    await expect(status).not.toContainText("Faltan movimientos");
   });
 
   test("banco desconocido: se mapean las columnas una vez, se recuerda y se puede olvidar", async ({ page }) => {
@@ -154,6 +180,10 @@ test.describe("varios bancos", () => {
       await importFile(page, CAIXABANK_XLS);
       await expect(page.getByTestId("import-own-iban")).toBeVisible();
       expect(await axe(page), "informe de CaixaBank").toEqual([]);
+      await closeSheet(page);
+      await goTab(page, "ajustes");
+      await expect(page.getByTestId("account-status")).toBeVisible();
+      expect(await axe(page), "ajustes con el estado de las cuentas").toEqual([]);
     });
   }
 

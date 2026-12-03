@@ -16,6 +16,7 @@ Funciona **sin servidor y sin conexión**: los archivos se procesan en el propio
 ## Qué hace
 
 - **Varios bancos**: Trade Republic (CSV), CaixaBank o imagin (Excel o CSV) y la Norma 43 (cuaderno 43 de la AEB) de cualquier banco español se reconocen solos; para cualquier otro banco, la primera vez dices qué columna es qué y el formato se recuerda. En Android, «Compartir → Cuadre» desde la app del banco importa el archivo sin buscarlo en Descargas.
+- **Estado de cada cuenta** (Ajustes): hasta qué día está al día y, si el banco da el saldo tras cada movimiento (CaixaBank, Norma 43 o un formato con columna de saldo), si falta un tramo entre dos importaciones. Sin saldo no se afirma nada: solo la fecha.
 - **Resumen del mes**: lo que te ha sobrado (o faltado), ingresos frente a gastos, invertido, saldo, los últimos 6 meses y avisos útiles («Restauración: un 77 % más que tu media»).
 - **Movimientos**: buscador, filtros, totales por día, categorías automáticas (MCC y palabras clave) que puedes corregir y convertir en reglas, y «deshacer».
 - **Cuentas propias**: los traspasos entre tus cuentas no cuentan como gasto ni como ingreso. El IBAN de un extracto de CaixaBank se marca solo como tuyo, y si un lado de un traspaso ya es interno, su otro lado en otra cuenta tuya (mismo importe, ±4 días) también.
@@ -53,11 +54,11 @@ Requisitos: Node ≥ 22.18 (ejecuta TypeScript directamente) y, para Android, An
 cd app
 npm ci --ignore-scripts
 npm run dev              # http://localhost:5173 (en web, los datos van a IndexedDB)
-npm test                 # 267 pruebas unitarias (importadores, .xls, FIFO, Renta, copias, fuzz, rendimiento)
+npm test                 # 276 pruebas unitarias (importadores, .xls, FIFO, Renta, copias, fuzz, rendimiento)
 npm run typecheck        # vue-tsc, también las pruebas y los scripts
 npm run build:site       # build de la app + web completa en ../site-dist
 npx playwright install chromium   # solo la primera vez
-npm run test:e2e         # 92 pruebas E2E en móvil (Pixel 7) y escritorio, sobre el build real
+npm run test:e2e         # 94 pruebas E2E en móvil (Pixel 7) y escritorio, sobre el build real
 npm run store:screenshots && python3 scripts/make_web_images.py   # capturas de Play y de la web
 ```
 
