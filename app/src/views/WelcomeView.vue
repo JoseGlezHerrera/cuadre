@@ -50,6 +50,7 @@ async function demo() {
           cuenta).
         </li>
         <li><strong>CaixaBank o imagin:</strong> descarga los movimientos de la cuenta en Excel desde la banca online.</li>
+        <li><strong>Revolut y N26:</strong> el CSV de movimientos de su web o su app se importa solo.</li>
         <li>
           <strong>Cualquier banco español:</strong> el fichero «Norma 43» (o «cuaderno 43») de la banca online se
           importa solo.

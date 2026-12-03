@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
-import { axe, BANK_XLSX, CAIXABANK_CSV, CAIXABANK_N43, CAIXABANK_XLS, closeSheet, fixDate, goTab, importFile, memFile, noHorizontalOverflow, SAMPLE_CSV, watchErrors } from "./helpers";
+import { axe, BANK_XLSX, CAIXABANK_CSV, CAIXABANK_N43, N26_CSV, REVOLUT_CSV, CAIXABANK_XLS, closeSheet, fixDate, goTab, importFile, memFile, noHorizontalOverflow, SAMPLE_CSV, watchErrors } from "./helpers";
 
 // Banco inventado que la app no conoce: cabecera en español, decimales con coma y saldo
 const BANK_X = "Fecha;Concepto;Importe;Saldo\n01/11/2026;CAFETERIA CENTRAL;-2,40;97,60\n02/11/2026;NOMINA EMPRESA;1.500,00;1.597,60";
@@ -94,6 +94,22 @@ test.describe("varios bancos", () => {
     await closeSheet(page);
     await expect(status).toContainText("15 movimientos");
     await expect(status).not.toContainText("Faltan movimientos");
+  });
+
+  test("Revolut y N26 se importan solos; de Revolut solo lo completado", async ({ page }) => {
+    await importFile(page, REVOLUT_CSV);
+    await expect(page.getByTestId("mapping-sheet")).toHaveCount(0);
+    await expect(page.getByRole("dialog")).toContainText("9 movimientos nuevos");
+    await expect(page.getByRole("dialog")).toContainText("No se importan 2 movimientos sin completar");
+    await closeSheet(page);
+    await importFile(page, N26_CSV);
+    await expect(page.getByTestId("mapping-sheet")).toHaveCount(0);
+    await expect(page.getByRole("dialog")).toContainText("7 movimientos nuevos");
+    await closeSheet(page);
+    await goTab(page, "ajustes");
+    const status = page.getByTestId("account-status");
+    await expect(status).toContainText("Revolut");
+    await expect(status).toContainText("N26 · Viaje");
   });
 
   test("banco desconocido: se mapean las columnas una vez, se recuerda y se puede olvidar", async ({ page }) => {

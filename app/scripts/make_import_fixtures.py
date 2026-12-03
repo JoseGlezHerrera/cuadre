@@ -13,6 +13,10 @@ Además, «banco-ejemplo.xlsx»: un .xlsx (escrito con xlsxwriter) de un banco c
 forma de los exports de Santander: títulos con la cuenta y el titular encima de la tabla, fechas de Excel,
 saldos como fórmulas (con su valor guardado) y un importe escrito como texto.
 
+Y CSV de Revolut y N26 inventados, con las columnas que documentan sus exportaciones (no hay ninguno real
+detrás): comisiones aparte, estados y divisas en Revolut; Spaces, IBAN de la otra parte y pagos en otra
+divisa en N26.
+
 Uso (solo hace falta para regenerarlos):  pip install xlwt xlsxwriter  &&  python3 app/scripts/make_import_fixtures.py
 """
 import datetime as dt
@@ -153,6 +157,7 @@ GENERIC_MOVES = [
 
 def write_xlsx(path: Path) -> None:
     wb = xlsxwriter.Workbook(str(path))
+    wb.set_properties({"created": dt.datetime(2026, 12, 1)})  # fecha fija: el archivo sale siempre igual
     ws = wb.add_worksheet("Movimientos")
     bold = wb.add_format({"bold": True})
     date_fmt = wb.add_format({"num_format": "dd/mm/yyyy"})
@@ -189,10 +194,45 @@ def write_xlsx(path: Path) -> None:
     wb.close()
 
 
+def write_revolut(path: Path) -> None:
+    head = "Type,Product,Started Date,Completed Date,Description,Amount,Fee,Currency,State,Balance"
+    rows = [
+        "TOPUP,Current,2026-11-01 09:00:00,2026-11-01 09:00:05,Top-up by *1234,200.00,0.00,EUR,COMPLETED,200.00",
+        "CARD_PAYMENT,Current,2026-11-02 13:10:11,2026-11-03 08:00:00,Mercadona,-23.45,0.00,EUR,COMPLETED,176.55",
+        "CARD_PAYMENT,Current,2026-11-04 20:01:00,2026-11-05 07:30:00,Netflix,-13.99,0.00,EUR,COMPLETED,162.56",
+        "ATM,Current,2026-11-06 10:00:00,2026-11-06 10:00:01,Cash at Cajero Demo,-50.00,1.00,EUR,COMPLETED,111.56",
+        "TRANSFER,Current,2026-11-07 18:00:00,2026-11-07 18:00:02,To LAURA EJEMPLO PRUEBA,-30.00,0.00,EUR,COMPLETED,81.56",
+        "EXCHANGE,Current,2026-11-08 11:00:00,2026-11-08 11:00:00,Exchanged to USD,-40.00,0.20,EUR,COMPLETED,41.36",
+        "CARD_REFUND,Current,2026-11-10 09:00:00,2026-11-10 09:00:00,Mercadona,5.00,0.00,EUR,COMPLETED,46.36",
+        "CARD_PAYMENT,Current,2026-11-11 21:00:00,2026-11-11 21:00:00,Amazon,-9.99,0.00,EUR,REVERTED,",
+        "CARD_PAYMENT,Current,2026-11-12 19:00:00,,Glovo,-12.00,0.00,EUR,PENDING,",
+        "FEE,Current,2026-11-15 00:00:00,2026-11-15 00:00:00,Premium plan fee,-7.99,0.00,EUR,COMPLETED,38.37",
+        '"TRANSFER",Current,2026-11-20 08:00:00,2026-11-20 08:00:01,"Transfer from EMPRESA EJEMPLO, SL",300.00,0.00,EUR,COMPLETED,338.37',
+    ]
+    path.write_text(head + "\n" + "\n".join(rows) + "\n", encoding="utf-8")
+
+
+def write_n26(path: Path) -> None:
+    head = '"Booking Date","Value Date","Partner Name","Partner Iban","Type","Payment Reference","Account Name","Amount (EUR)","Original Amount","Original Currency","Exchange Rate"'
+    rows = [
+        # IBAN de ejemplo públicos (ES91 0049..., DE89 3704...) y el de la cuenta de CaixaBank de los tests
+        '"2026-11-02","2026-11-02","EMPRESA EJEMPLO SL","ES9100491500051234567892","Credit Transfer","Nomina noviembre","Main Account","1500.00","","",""',
+        '"2026-11-03","2026-11-03","MERCADONA","","Presentment","","Main Account","-23.45","","",""',
+        '"2026-11-05","2026-11-05","COMPAÑIA DE LUZ DEMO","DE89370400440532013000","Direct Debit","Recibo luz octubre","Main Account","-45.60","","",""',
+        '"2026-11-08","2026-11-09","Hotel Demo NYC","","Presentment","","Main Account","-11.10","-12.00","USD","1.0811"',
+        '"2026-11-15","2026-11-15","","","ATM","Cajero Demo","Main Account","-50.00","","",""',
+        '"2026-11-19","2026-11-19","LAURA EJEMPLO PRUEBA","ES1921009999110000123456","Debit Transfer","A mi CaixaBank","Main Account","-200.00","","",""',
+        '"2026-11-21","2026-11-21","","","Space Transfer","Hucha viaje","Viaje","100.00","","",""',
+    ]
+    path.write_text(head + "\n" + "\n".join(rows) + "\n", encoding="utf-8")
+
+
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
     write_xls(OUT / "caixabank-ejemplo.xls")
     write_csv(OUT / "caixabank-ejemplo.csv")
     write_n43(OUT / "caixabank-ejemplo.n43")
     write_xlsx(OUT / "banco-ejemplo.xlsx")
+    write_revolut(OUT / "revolut-ejemplo.csv")
+    write_n26(OUT / "n26-ejemplo.csv")
     print(f"IBAN de ejemplo: {IBAN}")
