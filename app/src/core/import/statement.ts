@@ -47,15 +47,23 @@ export function chronological<T extends StatementLine>(rows: readonly T[], desce
     .map((x) => x.r);
 }
 
+/** Hueco en la cadena de saldos: faltan movimientos después de `after` y antes de `before`. */
+export interface BalanceBreak {
+  after: string;
+  before: string;
+}
+
 /**
- * Días en los que el saldo no cuadra con el del día anterior más los movimientos del día: faltan
- * movimientos en el archivo o alguien lo editó. Se compara día a día (no fila a fila) porque los bancos no
- * siempre listan en orden los movimientos de un mismo día.
+ * Saltos en el saldo: días en los que el saldo no cuadra con el del día anterior más los movimientos del
+ * día (faltan movimientos o alguien editó el archivo). Se compara día a día y no fila a fila porque los
+ * bancos no siempre listan en orden los movimientos de un mismo día. Los días sin saldo suman sus
+ * movimientos y la comprobación sigue en el siguiente día que lo traiga.
  */
-export function balanceGaps(chrono: readonly StatementLine[]): { checked: number; gaps: number } {
+export function balanceBreaks(chrono: readonly StatementLine[]): { checked: number; breaks: BalanceBreak[] } {
   let checked = 0;
-  let gaps = 0;
+  const breaks: BalanceBreak[] = [];
   let prevEnd: Big | null = null;
+  let prevDate = "";
   for (let i = 0; i < chrono.length; ) {
     const day = chrono[i].date;
     let j = i;
@@ -70,20 +78,28 @@ export function balanceGaps(chrono: readonly StatementLine[]): { checked: number
         lastBalance = big(b);
       }
     }
-    if (!lastBalance) prevEnd = null;
-    else if (prevEnd === null) prevEnd = lastBalance;
+    if (!lastBalance) {
+      if (prevEnd) prevEnd = prevEnd.plus(total);
+    } else if (prevEnd === null) prevEnd = lastBalance;
     else {
       checked++;
       const expected: Big = prevEnd.plus(total);
       if (balances.some((b) => b.eq(expected))) prevEnd = expected;
       else {
-        gaps++;
+        breaks.push({ after: prevDate, before: day });
         prevEnd = lastBalance;
       }
     }
+    prevDate = day;
     i = j;
   }
-  return { checked, gaps };
+  return { checked, breaks };
+}
+
+/** Lo mismo, contado: para los avisos de un archivo concreto. */
+export function balanceGaps(chrono: readonly StatementLine[]): { checked: number; gaps: number } {
+  const r = balanceBreaks(chrono);
+  return { checked: r.checked, gaps: r.breaks.length };
 }
 
 /**

@@ -1,9 +1,11 @@
 /** Estado global de la app: datos en memoria + persistencia tras cada cambio. */
 import { computed, readonly, ref, shallowRef } from "vue";
+import { accountStatuses } from "./core/accounts";
 import * as ops from "./core/data";
 import { ImportError, MAX_FILE_BYTES, type InputFile } from "./core/import/bytes";
 import { parseWithProfile, type MappingSuggestion } from "./core/import/generic";
 import { analyzeFile } from "./core/import/index";
+import type { BalanceBreak } from "./core/import/statement";
 import type { ImportParse, Table } from "./core/import/types";
 import { monthsAvailable } from "./core/reports";
 import { emptyData, type AppData, type ImportProfile } from "./core/types";
@@ -81,6 +83,8 @@ export interface ImportReport {
   ownIbansAdded: string[];
   newAccount: boolean;
   profileSaved: string | null;
+  /** Cuentas del archivo: hasta cuándo están al día y huecos entre lo que ya había y lo nuevo. */
+  accounts: { account: string; lastDate: string; withBalance: boolean; gaps: BalanceBreak[] }[];
   demoRemoved: boolean;
   from: string | null;
   to: string | null;
@@ -124,6 +128,14 @@ function commitImport(parsed: ImportParse, fileName: string, profile: ImportProf
     const fresh = parsed.rows.filter((r) => !before.has(r.id));
     const unknownTypes = parsed.unknownTypes.filter((u) => fresh.some((r) => r.sourceType === u && kindById.get(r.id) !== "interno"));
     const dates = parsed.rows.map((r) => r.date).sort();
+    // Huecos de saldo entre importaciones (los de dentro del archivo ya los avisa el importador)
+    const accounts = accountStatuses(out.data.transactions)
+      .filter((s) => parsed.rows.some((r) => r.account === s.account))
+      .map((s) => {
+        const own = parsed.rows.filter((r) => r.account === s.account).map((r) => r.date).sort();
+        const [lo, hi] = [own[0], own[own.length - 1]];
+        return { account: s.account, lastDate: s.lastDate, withBalance: s.withBalance, gaps: s.gaps.filter((g) => g.after < lo || g.before > hi) };
+      });
     const report: ImportReport = {
       fileName,
       source: parsed.source,
@@ -138,6 +150,7 @@ function commitImport(parsed: ImportParse, fileName: string, profile: ImportProf
       ownIbansAdded: out.ownIbansAdded,
       newAccount: out.newAccount,
       profileSaved: profile?.name ?? null,
+      accounts,
       demoRemoved,
       from: dates[0] ?? null,
       to: dates[dates.length - 1] ?? null,

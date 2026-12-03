@@ -4,15 +4,17 @@ import Icon from "../components/Icon.vue";
 import ImportButton from "../components/ImportButton.vue";
 import LicensesSheet from "../components/LicensesSheet.vue";
 import OwnAccounts from "../components/OwnAccounts.vue";
+import { accountStatuses } from "../core/accounts";
 import PrivacySheet from "../components/PrivacySheet.vue";
 import { SITE_URL } from "../config";
 import { readFileText, store } from "../store";
-import { confirmDialog, errorText, notify, ui } from "../ui";
+import { confirmDialog, dayMonth, errorText, notify, ui } from "../ui";
 
 const rules = computed(() =>
   [...store.data.value.rules].sort((a, b) => a.pattern.localeCompare(b.pattern) || a.category.localeCompare(b.category)),
 );
 const count = computed(() => store.data.value.transactions.length);
+const statuses = computed(() => accountStatuses(store.data.value.transactions));
 const busy = ref(false);
 const version = __APP_VERSION__;
 const showPrivacy = ref(false);
@@ -160,8 +162,33 @@ async function wipe() {
       </ul>
     </section>
 
+    <section v-if="statuses.length" class="section" aria-labelledby="s-status">
+      <div class="section-head"><h2 id="s-status">Tus cuentas</h2></div>
+      <ul class="group" data-testid="account-status">
+        <li v-for="a in statuses" :key="a.account" class="row">
+          <Icon name="wallet" :size="22" />
+          <span class="row-main">
+            <span class="wrap">{{ a.account }}</span>
+            <span class="muted xsmall">
+              Al día hasta el {{ dayMonth(a.lastDate) }} · {{ a.count.toLocaleString("es-ES") }}
+              {{ a.count === 1 ? "movimiento" : "movimientos" }}
+            </span>
+            <span v-for="g in a.gaps.slice(-3)" :key="g.after + g.before" class="gap xsmall">
+              <Icon name="alert" :size="14" />
+              Faltan movimientos entre el {{ dayMonth(g.after) }} y el {{ dayMonth(g.before) }}
+            </span>
+            <span v-if="a.gaps.length > 3" class="gap xsmall">y {{ a.gaps.length - 3 }} huecos más</span>
+          </span>
+        </li>
+      </ul>
+      <p class="muted xsmall pad">
+        Los huecos se detectan con el saldo que trae cada movimiento (CaixaBank, Norma 43 y los formatos con columna de
+        saldo). Si el banco no da el saldo, solo se muestra la fecha.
+      </p>
+    </section>
+
     <section class="section" aria-labelledby="s-accounts">
-      <div class="section-head"><h2 id="s-accounts">Mis cuentas</h2></div>
+      <div class="section-head"><h2 id="s-accounts">Traspasos entre tus cuentas</h2></div>
       <p class="muted small pad">Lo que pasas entre tus propias cuentas no cuenta como gasto ni como ingreso.</p>
       <OwnAccounts />
     </section>
@@ -304,5 +331,14 @@ async function wipe() {
 }
 .pad {
   padding: 0 4px;
+}
+.gap {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.gap svg {
+  flex: none;
+  color: var(--warn);
 }
 </style>
