@@ -91,12 +91,35 @@ function withTransferLinks(txs: Tx[]): Tx[] {
   return txs.map((t) => (linked.has(t.id) ? { ...t, kind: "interno" as const, category: "Interno" } : t));
 }
 
-/** Añade movimientos nuevos (los ya importados, por id, se ignoran) y los clasifica. */
+// Extractos bancarios (todo menos Trade Republic y la demo): sus ids salen del contenido, y cada formato
+// de un mismo banco (el Excel y la Norma 43 de CaixaBank) usa campos distintos
+const isStatement = (t: Pick<RawTx, "source">) => t.source !== TR_SOURCE && t.source !== DEMO_SOURCE;
+const statementKey = (t: RawTx) => `${t.account}\u0001${t.date}\u0001${cashDelta(t).toFixed()}`;
+
+/**
+ * Añade movimientos nuevos y los clasifica. Lo ya importado se ignora: por id y, en los extractos, también
+ * si el mismo movimiento ya llegó con otro formato (misma cuenta, día e importe, contando repeticiones:
+ * si ese día hubo dos cafés iguales y ya había uno, entra solo el segundo).
+ */
 export function importRows(data: AppData, rows: readonly RawTx[]): ImportOutcome {
   const existing = new Set(data.transactions.map((t) => t.id));
+  const have = new Map<string, number>();
+  for (const t of data.transactions) if (isStatement(t)) have.set(statementKey(t), (have.get(statementKey(t)) ?? 0) + 1);
+  const incoming = new Map<string, number>();
+  for (const r of rows) if (isStatement(r)) incoming.set(statementKey(r), (incoming.get(statementKey(r)) ?? 0) + 1);
+  // Por cada día/importe: cuántos de los que llegan con id nuevo son de verdad nuevos
+  const room = new Map<string, number>();
+  for (const [k, n] of incoming) room.set(k, Math.max(0, n - (have.get(k) ?? 0)));
+
   const added: Tx[] = [];
   for (const r of rows) {
     if (existing.has(r.id)) continue;
+    if (isStatement(r)) {
+      const k = statementKey(r);
+      const left = room.get(k) ?? 0;
+      if (left <= 0) continue;
+      room.set(k, left - 1);
+    }
     existing.add(r.id);
     added.push(applyClassification(r, null, data.settings, data.rules));
   }

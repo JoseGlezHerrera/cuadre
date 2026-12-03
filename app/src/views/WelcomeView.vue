@@ -51,6 +51,10 @@ async function demo() {
         </li>
         <li><strong>CaixaBank o imagin:</strong> descarga los movimientos de la cuenta en Excel desde la banca online.</li>
         <li>
+          <strong>Cualquier banco español:</strong> el fichero «Norma 43» (o «cuaderno 43») de la banca online se
+          importa solo.
+        </li>
+        <li>
           <strong>Otro banco:</strong> su CSV o Excel de movimientos. La primera vez te preguntaré qué es cada columna y
           lo recordaré.
         </li>

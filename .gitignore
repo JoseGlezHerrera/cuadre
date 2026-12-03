@@ -14,6 +14,7 @@
 *.aeb43
 !app/src/core/import/__tests__/fixtures/*.csv
 !app/src/core/import/__tests__/fixtures/*.xls
+!app/src/core/import/__tests__/fixtures/*.n43
 # Pruebas locales contra archivos reales: nunca al repo
 *.local.test.ts
 cuadre-copia-*.json

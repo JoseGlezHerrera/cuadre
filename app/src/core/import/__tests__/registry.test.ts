@@ -87,7 +87,6 @@ describe("puerta de entrada: qué hacer con cada archivo", () => {
     ["un .xlsx", new Uint8Array([0x50, 0x4b, 0x03, 0x04, 1, 2, 3]), /xlsx/],
     ["una imagen", new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d, 0, 0, 1, 2]), /No reconozco/],
     ["una web disfrazada de Excel", "<html><table><tr><td>1</td></tr></table></html>", /página web/],
-    ["Norma 43", `11${"0".repeat(78)}\n22${"0".repeat(78)}\n`, /Norma 43/],
     ["OFX", "OFXHEADER:100\nDATA:OFXSGML\n<OFX>", /OFX/],
     ["CAMT.053", '<?xml version="1.0"?><Document xmlns="urn:iso:std:iso:20022:tech:xsd:camt.053.001.02">', /CAMT\.053/],
     ["texto sin movimientos", "Hola,\nesto es una nota\ncualquiera", /No parece un export de movimientos/],

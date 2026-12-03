@@ -9,35 +9,27 @@
  * Cómo añadir orígenes:
  *   - Un banco que exporta una tabla (BBVA, Santander, ING, Revolut, N26...): un `Preset` (ver tr.ts,
  *     caixabank.ts) añadido a PRESETS, con su fixture inventado y sus tests.
- *   - Un estándar que no es una tabla (Norma 43 / AEB43, OFX, CAMT.053): un `DocumentImporter` en DOCUMENTS.
- *     Hasta entonces se reconocen y se explica qué hacer (KNOWN_FORMATS).
+ *   - Un estándar que no es una tabla (como Norma 43; en el futuro OFX o CAMT.053): un `DocumentImporter` en
+ *     DOCUMENTS. Los que aún no se leen se reconocen y se explica qué hacer (KNOWN_FORMATS).
  * Todo ocurre en el dispositivo: aquí no hay red.
  */
 import type { ImportProfile } from "../types";
 import { ImportError, checkSize, decodeText, sniffContainer, type InputFile } from "./bytes";
 import { caixabankPreset } from "./caixabank";
+import { n43Importer } from "./n43";
 import { sniffDelimiter, tokenize } from "./csv";
 import { findProfile, hasStatementRows, parseWithProfile, suggestMapping, type MappingSuggestion } from "./generic";
 import { trPreset } from "./tr";
-import type { ImportParse, Preset, Table } from "./types";
+import type { DocumentImporter, ImportParse, Preset, Table } from "./types";
 import { readXls } from "./xls";
 
 export const PRESETS: readonly Preset[] = [trPreset, caixabankPreset];
 
-/** Formato de texto que no es una tabla (Norma 43, OFX, CAMT.053...). */
-export interface DocumentImporter {
-  id: string;
-  label: string;
-  /** Seguridad de que el texto es de este formato: 0 = no; 1 = seguro. */
-  detect(text: string): number;
-  parse(text: string): ImportParse;
-}
-export const DOCUMENTS: readonly DocumentImporter[] = [];
+export type { DocumentImporter };
+export const DOCUMENTS: readonly DocumentImporter[] = [n43Importer];
 
 /** Formatos que se reconocen pero aún no se leen: mejor un mensaje claro que un mapeo imposible. */
 const KNOWN_FORMATS: { name: string; test: (text: string) => boolean }[] = [
-  // Norma 43: registros de 80 caracteres; la cabecera de cuenta empieza por «11»
-  { name: "Norma 43 (AEB43)", test: (t) => /^11\d{18}/.test(t) && /^(11|22|23|33|88)/m.test(t) && t.split(/\r?\n/, 1)[0].length === 80 },
   { name: "OFX", test: (t) => /OFXHEADER\s*:|<OFX>/i.test(t.slice(0, 4096)) },
   { name: "CAMT.053 (ISO 20022)", test: (t) => /camt\.053/i.test(t.slice(0, 4096)) },
 ];
@@ -70,7 +62,7 @@ export function readTables(file: InputFile): Table[] {
       const { text, encoding } = decodeText(file.bytes);
       if (!text.trim()) throw new ImportError("El archivo está vacío.");
       const known = KNOWN_FORMATS.find((f) => f.test(text));
-      if (known && !DOCUMENTS.length) {
+      if (known) {
         throw new ImportError(`Es un fichero ${known.name}, que aún no sé leer. ${SUPPORTED}: descárgalo así desde tu banco.`);
       }
       if (/^\s*<(!doctype html|html|table|\?xml)/i.test(text)) {

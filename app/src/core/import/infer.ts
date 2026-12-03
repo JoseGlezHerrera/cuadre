@@ -68,3 +68,23 @@ export function validIban(raw: string): string | null {
   }
   return rem === 1 ? s : null;
 }
+
+/** Dígito de control de una cuenta española (CCC): pesos 1, 2, 4, 8, 5, 10, 9, 7, 3, 6 módulo 11. */
+function cccDigit(ten: string): number {
+  const w = [1, 2, 4, 8, 5, 10, 9, 7, 3, 6];
+  const d = 11 - ([...ten].reduce((s, c, i) => s + Number(c) * w[i], 0) % 11);
+  return d === 11 ? 0 : d === 10 ? 1 : d;
+}
+
+/**
+ * IBAN español a partir de entidad, oficina y número de cuenta (Norma 43 no trae los dígitos de control:
+ * se calculan). null si los datos no son dígitos.
+ */
+export function ibanFromCcc(entity: string, office: string, account: string): string | null {
+  if (!/^\d{4}$/.test(entity) || !/^\d{4}$/.test(office) || !/^\d{10}$/.test(account)) return null;
+  const dc = `${cccDigit(`00${entity}${office}`)}${cccDigit(account)}`;
+  const bban = `${entity}${office}${dc}${account}`;
+  let rem = 0;
+  for (const ch of `${bban}142800`) rem = (rem * 10 + Number(ch)) % 97; // «ES00» al final: E=14, S=28
+  return validIban(`ES${String(98 - rem).padStart(2, "0")}${bban}`);
+}

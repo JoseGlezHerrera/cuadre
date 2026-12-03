@@ -66,7 +66,7 @@ describe("lector de .xls (OLE2 + BIFF8)", () => {
   it("lee el ejemplo de CaixaBank generado con otra biblioteca (xlwt)", () => {
     const wb = readXls(new Uint8Array(readFileSync(join(__dirname, "fixtures", "caixabank-ejemplo.xls"))));
     const rows = wb.sheets[0].rows;
-    expect(rows[0][0]).toMatch(/^Movimientos de la cuenta ES22 2100 9999/);
+    expect(rows[0][0]).toMatch(/^Movimientos de la cuenta ES19 2100 9999/);
     expect(rows[2]).toEqual(["Fecha", "Fecha valor", "Movimiento", "Más datos", "Importe", "Saldo"]);
     expect(rows[3]).toEqual([46356, 46356, "RETENCION IRPF", null, -0.07, 2673.39]);
     expect(rows).toHaveLength(18);

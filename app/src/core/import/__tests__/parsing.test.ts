@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { MAX_FILE_BYTES, checkSize, cleanText, decodeText, normKey, sniffContainer } from "../bytes";
 import { sniffDelimiter, tokenize } from "../csv";
 import { idFactory, stableHash } from "../hash";
-import { cleanMerchant, inferOp, validIban } from "../infer";
+import { cleanMerchant, ibanFromCcc, inferOp, validIban } from "../infer";
 import { balanceGaps, chronological, noonTimestamps } from "../statement";
 import {
   excelSerialToIso,
@@ -240,10 +240,14 @@ describe("operación deducida del concepto", () => {
     expect(cleanMerchant("ANTHROPIC* CLAUDE")).toBe("ANTHROPIC* CLAUDE");
   });
 
-  it("IBAN: comprueba el dígito de control", () => {
-    expect(validIban("ES22 2100 9999 0000 0012 3456")).toBe("ES2221009999000000123456");
-    expect(validIban("ES23 2100 9999 0000 0012 3456")).toBeNull();
+  it("IBAN: comprueba el dígito de control y se reconstruye desde la cuenta (CCC)", () => {
+    expect(validIban("ES19 2100 9999 1100 0012 3456")).toBe("ES1921009999110000123456");
+    expect(validIban("ES18 2100 9999 1100 0012 3456")).toBeNull();
     expect(validIban("hola")).toBeNull();
+    // Ejemplo público: ES91 2100 0418 4502 0005 1332 (dígitos de control de la cuenta: 45)
+    expect(ibanFromCcc("2100", "0418", "0200051332")).toBe("ES9121000418450200051332");
+    expect(ibanFromCcc("2100", "9999", "0000123456")).toBe("ES1921009999110000123456");
+    expect(ibanFromCcc("21x0", "9999", "0000123456")).toBeNull();
   });
 });
 
