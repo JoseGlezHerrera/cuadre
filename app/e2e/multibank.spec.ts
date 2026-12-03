@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { axe, CAIXABANK_N43, CAIXABANK_XLS, closeSheet, fixDate, goTab, importFile, memFile, noHorizontalOverflow, SAMPLE_CSV, watchErrors } from "./helpers";
+import { axe, BANK_XLSX, CAIXABANK_N43, CAIXABANK_XLS, closeSheet, fixDate, goTab, importFile, memFile, noHorizontalOverflow, SAMPLE_CSV, watchErrors } from "./helpers";
 
 // Banco inventado que la app no conoce: cabecera en español, decimales con coma y saldo
 const BANK_X = "Fecha;Concepto;Importe;Saldo\n01/11/2026;CAFETERIA CENTRAL;-2,40;97,60\n02/11/2026;NOMINA EMPRESA;1.500,00;1.597,60";
@@ -51,6 +51,22 @@ test.describe("varios bancos", () => {
     await closeSheet(page);
     // El mismo extracto en Excel: ya estaba todo
     await importFile(page, CAIXABANK_XLS);
+    await expect(page.getByRole("dialog")).toContainText("No había movimientos nuevos");
+  });
+
+  test("Excel moderno (.xlsx) de otro banco: la propuesta de columnas vale sin tocarla", async ({ page }) => {
+    await importFile(page, BANK_XLSX);
+    await expect(page.getByTestId("mapping-sheet")).toBeVisible();
+    // Vista previa de lo más reciente, incluida la fila con el importe escrito como texto («−45,00 €»)
+    await expect(page.getByTestId("map-preview")).toContainText("GASOLINERA DEMO, TELDE");
+    await expect(page.getByTestId("map-preview")).toContainText("-45,00");
+    await page.getByTestId("map-name").fill("Banco ejemplo");
+    await submitMapping(page);
+    await expect(page.getByRole("dialog")).toContainText("7 movimientos nuevos");
+    await expect(page.getByRole("dialog")).not.toContainText("no cuadra");
+    await closeSheet(page);
+    // La segunda vez, directo
+    await importFile(page, BANK_XLSX);
     await expect(page.getByRole("dialog")).toContainText("No había movimientos nuevos");
   });
 

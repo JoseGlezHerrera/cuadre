@@ -11,8 +11,8 @@ const TR_CSV = readFileSync(join(__dirname, "fixtures", "sample.csv"), "utf8");
 const CAIXA = new Uint8Array(readFileSync(join(__dirname, "..", "import", "__tests__", "fixtures", "caixabank-ejemplo.xls")));
 const CAIXA_IBAN = "ES1921009999110000123456";
 
-const caixa = () => {
-  const a = analyzeFile({ name: "c.xls", bytes: CAIXA }, []);
+const caixa = async () => {
+  const a = await analyzeFile({ name: "c.xls", bytes: CAIXA }, []);
   if (a.kind !== "parsed") throw new Error("se esperaba CaixaBank");
   return a.parse;
 };
@@ -93,13 +93,13 @@ describe("traspasos entre tus cuentas (varios bancos)", () => {
 });
 
 describe("importar un banco nuevo junto a Trade Republic", () => {
-  it("el IBAN del extracto queda como cuenta tuya y se reclasifica lo que ya había", () => {
+  it("el IBAN del extracto queda como cuenta tuya y se reclasifica lo que ya había", async () => {
     const tr = importRows(emptyData(), [
       tx({ id: "tr-out", source: "tr", account: "Trade Republic", counterpartyIban: CAIXA_IBAN, amount: "-200", date: "2026-11-20" }),
       tx({ id: "tr-in", source: "tr", account: "Trade Republic", op: "transfer_in", counterpartyIban: CAIXA_IBAN, amount: "50", date: "2026-11-12" }),
     ]).data;
     expect(kinds(tr)).toEqual({ "tr-out": "gasto", "tr-in": "ingreso" });
-    const r = importParsed(tr, caixa());
+    const r = importParsed(tr, await caixa());
     expect(r.ownIbansAdded).toEqual([CAIXA_IBAN]);
     expect(r.newAccount).toBe(true);
     expect(r.data.settings.reviewedAccounts).toBe(false);
@@ -113,15 +113,15 @@ describe("importar un banco nuevo junto a Trade Republic", () => {
       ["2026-11-20", "200"],
     ]);
     // Reimportar el mismo archivo no cambia nada
-    const again = importParsed(r.data, caixa());
+    const again = importParsed(r.data, await caixa());
     expect(again.inserted).toBe(0);
     expect(again.newAccount).toBe(false);
     expect(again.ownIbansAdded).toEqual([]);
   });
 
-  it("Resumen y Renta suman todos los bancos: saldo cuenta a cuenta e intereses de cualquiera", () => {
+  it("Resumen y Renta suman todos los bancos: saldo cuenta a cuenta e intereses de cualquiera", async () => {
     const trOnly = importRows(emptyData(), parseTrCsv(TR_CSV).rows).data;
-    const both = importParsed(trOnly, caixa()).data;
+    const both = importParsed(trOnly, await caixa()).data;
     // CaixaBank aporta su último saldo (no la suma de sus movimientos); TR, su histórico completo
     expect(balanceAt(both.transactions, "2026-11").minus(balanceAt(trOnly.transactions, "2026-11")).toFixed(2)).toBe("2673.39");
     const a = taxReport(trOnly.transactions, 2026);
@@ -179,14 +179,14 @@ describe("copias de seguridad y datos guardados", () => {
     expect(d.rules).toEqual(v1.rules);
   });
 
-  it("ida y vuelta con formatos guardados y saldos", () => {
-    let d = importParsed(emptyData(), caixa()).data;
+  it("ida y vuelta con formatos guardados y saldos", async () => {
+    let d = importParsed(emptyData(), await caixa()).data;
     d = saveProfile(d, PROFILE);
     expect(parseBackup(serializeBackup(d))).toEqual(d);
   });
 
-  it("un formato dañado se descarta sin invalidar la copia; un movimiento dañado, sí la invalida", () => {
-    const d = saveProfile(importParsed(emptyData(), caixa()).data, PROFILE);
+  it("un formato dañado se descarta sin invalidar la copia; un movimiento dañado, sí la invalida", async () => {
+    const d = saveProfile(importParsed(emptyData(), await caixa()).data, PROFILE);
     const raw = JSON.parse(serializeBackup(d));
     raw.settings.importProfiles.push({ ...PROFILE, id: "fmt-x", columns: { ...PROFILE.columns, amount: null } });
     raw.settings.importProfiles.push({ ...PROFILE, id: "../../etc" });

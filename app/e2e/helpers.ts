@@ -7,6 +7,7 @@ import { expect, type Page } from "@playwright/test";
 const here = dirname(fileURLToPath(import.meta.url));
 export const SAMPLE_CSV = join(here, "..", "src", "core", "__tests__", "fixtures", "sample.csv");
 export const CAIXABANK_XLS = join(here, "..", "src", "core", "import", "__tests__", "fixtures", "caixabank-ejemplo.xls");
+export const BANK_XLSX = join(here, "..", "src", "core", "import", "__tests__", "fixtures", "banco-ejemplo.xlsx");
 export const CAIXABANK_N43 = join(here, "..", "src", "core", "import", "__tests__", "fixtures", "caixabank-ejemplo.n43");
 export const HEADER = readFileSync(SAMPLE_CSV, "utf8").split("\n")[0];
 

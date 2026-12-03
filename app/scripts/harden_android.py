@@ -13,7 +13,7 @@ NATIVE = Path(__file__).resolve().parent.parent / "native" / "android"
 PACKAGE_DIR = MAIN / "java" / "com" / "joseglezherrera" / "cuadre"
 
 # Tipos de archivo con los que Cuadre aparece en «Compartir» y en «Abrir con»: exports de movimientos
-# (CSV/TSV y Excel 97-2003). Ni texto plano ni binarios genéricos, para no salir al compartir cualquier cosa.
+# (CSV/TSV y Excel). Ni texto plano ni binarios genéricos, para no salir al compartir cualquier cosa.
 SHARE_MIME_TYPES = (
     "text/csv",
     "text/comma-separated-values",
@@ -22,7 +22,51 @@ SHARE_MIME_TYPES = (
     "application/x-csv",
     "text/tab-separated-values",
     "application/vnd.ms-excel",
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
 )
+
+
+SHARE_START = "            <!-- cuadre:compartir · generado por scripts/harden_android.py, no editar a mano -->\n"
+SHARE_END = "            <!-- /cuadre:compartir -->\n"
+LAUNCHER_END = '                <category android:name="android.intent.category.LAUNCHER" />\n            </intent-filter>\n'
+# Bloque de la versión anterior del script (sin marcas): se sustituye por el nuevo
+LEGACY_SHARE = re.compile(
+    r"\n            <!-- «Compartir → Cuadre».*?</intent-filter>\n\n            <!-- «Abrir con Cuadre».*?</intent-filter>\n",
+    re.S,
+)
+
+
+def set_share_filters(manifest: Path) -> None:
+    """Filtros de «Compartir → Cuadre» y «Abrir con». Entre marcas, para poder cambiar los tipos sin duplicarlos."""
+    mimes = "".join(f'                <data android:mimeType="{m}" />\n' for m in SHARE_MIME_TYPES)
+    block = (
+        SHARE_START
+        + "            <!-- «Compartir → Cuadre» desde la app del banco o de Trade Republic (solo exports de movimientos) -->\n"
+        + "            <intent-filter>\n"
+        + '                <action android:name="android.intent.action.SEND" />\n'
+        + '                <category android:name="android.intent.category.DEFAULT" />\n'
+        + mimes
+        + "            </intent-filter>\n"
+        + "            <!-- «Abrir con Cuadre» desde el gestor de archivos o las descargas (solo content://) -->\n"
+        + "            <intent-filter>\n"
+        + '                <action android:name="android.intent.action.VIEW" />\n'
+        + '                <category android:name="android.intent.category.DEFAULT" />\n'
+        + '                <data android:scheme="content" />\n'
+        + mimes
+        + "            </intent-filter>\n"
+        + SHARE_END
+    )
+    s = manifest.read_text()
+    if SHARE_START in s:
+        a = s.index(SHARE_START)
+        b = s.index(SHARE_END, a) + len(SHARE_END)
+        s = s[:a] + block + s[b:]
+    else:
+        s = LEGACY_SHARE.sub("", s, count=1)
+        if LAUNCHER_END not in s:
+            raise SystemExit(f"No encuentro el filtro LAUNCHER en {manifest}")
+        s = s.replace(LAUNCHER_END, LAUNCHER_END + "\n" + block, 1)
+    manifest.write_text(s)
 
 
 def patch(path: Path, old: str, new: str) -> None:
@@ -142,25 +186,7 @@ def main() -> None:
         "    }\n"
         "}",
     )
-    mimes = "".join(f'                <data android:mimeType="{m}" />\n' for m in SHARE_MIME_TYPES)
-    patch(
-        manifest,
-        '                <category android:name="android.intent.category.LAUNCHER" />\n            </intent-filter>\n',
-        '                <category android:name="android.intent.category.LAUNCHER" />\n            </intent-filter>\n\n'
-        "            <!-- «Compartir → Cuadre» desde la app del banco o de Trade Republic (solo exports de movimientos) -->\n"
-        "            <intent-filter>\n"
-        '                <action android:name="android.intent.action.SEND" />\n'
-        '                <category android:name="android.intent.category.DEFAULT" />\n'
-        f"{mimes}"
-        "            </intent-filter>\n\n"
-        "            <!-- «Abrir con Cuadre» desde el gestor de archivos o las descargas (solo content://) -->\n"
-        "            <intent-filter>\n"
-        '                <action android:name="android.intent.action.VIEW" />\n'
-        '                <category android:name="android.intent.category.DEFAULT" />\n'
-        '                <data android:scheme="content" />\n'
-        f"{mimes}"
-        "            </intent-filter>\n",
-    )
+    set_share_filters(manifest)
 
     gi = ANDROID / ".gitignore"
     extra = "\n# Firma: nunca al repo\nkeystore.properties\n*.jks\n*.keystore\n"

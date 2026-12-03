@@ -177,7 +177,7 @@ export const store = {
    */
   async importFile(file: InputFile): Promise<ImportResult> {
     await yieldToUi();
-    const a = analyzeFile(file, data.value.settings.importProfiles);
+    const a = await analyzeFile(file, data.value.settings.importProfiles);
     if (a.kind === "mapping") return { kind: "mapping", pending: { fileName: file.name, table: a.table, suggestion: a.suggestion } };
     return { kind: "report", report: await commitImport(a.parse, file.name, null) };
   },

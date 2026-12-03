@@ -4,7 +4,7 @@ import type { Cell } from "./values";
 /** Un archivo ya leído como tabla (CSV o primera hoja de un Excel), antes de interpretar nada. */
 export interface Table {
   rows: Cell[][];
-  format: "csv" | "xls";
+  format: "csv" | "xls" | "xlsx";
   delimiter?: string; // solo CSV
   encoding?: string; // solo CSV
   date1904?: boolean; // solo Excel

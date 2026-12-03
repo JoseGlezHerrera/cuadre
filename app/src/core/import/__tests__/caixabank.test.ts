@@ -24,10 +24,10 @@ const IBAN = "ES1921009999110000123456";
 const byConcept = (rows: RawTx[], c: string) => rows.filter((r) => r.sourceType === c);
 
 describe("CaixaBank", () => {
-  it("se reconoce solo, en Excel y en CSV (Windows-1252, punto y coma, decimales con coma)", () => {
+  it("se reconoce solo, en Excel y en CSV (Windows-1252, punto y coma, decimales con coma)", async () => {
     expect(caixabankPreset.detect(xlsTable())).toBeGreaterThanOrEqual(0.9);
     expect(caixabankPreset.detect(csvTable())).toBeGreaterThanOrEqual(0.9);
-    const a = analyzeFile({ name: "Movimientos_cuenta.xls", bytes: fixture("caixabank-ejemplo.xls") }, []);
+    const a = await analyzeFile({ name: "Movimientos_cuenta.xls", bytes: fixture("caixabank-ejemplo.xls") }, []);
     expect(a.kind === "parsed" && a.parse.importer).toBe("caixabank");
   });
 

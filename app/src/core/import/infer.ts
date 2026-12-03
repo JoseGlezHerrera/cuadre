@@ -34,8 +34,9 @@ export function inferOp(concept: string, amount: number, hasCounterparty: boolea
   if (amount < 0 && /\b(RETENCION|RETENC|IRPF)\b/.test(c)) return known("withholding");
   // Intereses cobrados; los pagados (descubierto, aplazamiento) son un coste
   if (/\bINTERES(ES)?\b/.test(c)) return known(amount > 0 ? "interest" : "fee");
-  if (/\bCOMISION(ES)?\b|^CUOTA (TARJETA|MANTENIMIENTO|ANUAL)\b|\bMANTENIMIENTO (DE )?CUENTA\b/.test(c)) return known("fee");
+  // Compras antes que comisiones: Santander termina sus pagos con tarjeta en «..., COMISION 0,00»
   if (/^(COMPRA|PAGO)\b.*\bTARJ|^PAGO MOVIL\b|^(COMPRA|PAGO) EN\b|^CARD PAYMENT\b/.test(c)) return known("card");
+  if (/^COMISION(ES)?\b|\bCOMISION(ES)? (DE |POR )?(MANTENIMIENTO|ADMINISTRACION|SERVICIO|DESCUBIERTO|RECLAMACION|EMISION|TRANSFERENCIA)|^CUOTA (TARJETA|MANTENIMIENTO|ANUAL)\b|\bMANTENIMIENTO (DE )?CUENTA\b/.test(c)) return known("fee");
   if (!hasCounterparty && /\bDEVOLUCION\b/.test(c)) return known("card");
   // Sin ordenante ni beneficiario, un cargo cuyo concepto no es una operación es el nombre de un comercio
   if (!hasCounterparty && amount < 0) return known("card");
@@ -51,6 +52,8 @@ export function cleanMerchant(concept: string): string {
   s = s.replace(/^(COMPRA|PAGO)( CON)? TARJ(ETA|\.)?\s*/i, "");
   s = s.replace(/^(PAGO MOVIL|COMPRA|PAGO)( EN)?\s+/i, "");
   s = s.replace(/\b\d{4}\s?[X*•]{4}\s?[X*•]{4}\s?\d{4}\b/gi, "");
+  // Cola de Santander y otros: «..., TARJETA 1234XXXXXXXX5678 , COMISION 0,00» o «..., TARJ. :*5678»
+  s = s.replace(/,?\s*TARJ(ETA|\.)?\s*:?\s*[*•]?[\dX*•\s]*(,\s*COMISION\s+[\d.,]+)?\s*$/i, "");
   // Prefijos de pasarelas y TPV («CRV*FARMACIA», «PAYPAL *NETFLIX»): el comercio es lo que va detrás
   s = s.replace(/^(CRV|PAYPAL|PYPL|SQ|SUMUP|ZTL|IZ|SP|TST)\s*\*\s*/i, "");
   return cleanText(s) || cleanText(concept);

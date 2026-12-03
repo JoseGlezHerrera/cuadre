@@ -27,6 +27,7 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
+            <!-- cuadre:compartir · generado por scripts/harden_android.py, no editar a mano -->
             <!-- «Compartir → Cuadre» desde la app del banco o de Trade Republic (solo exports de movimientos) -->
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
@@ -38,8 +39,8 @@
                 <data android:mimeType="application/x-csv" />
                 <data android:mimeType="text/tab-separated-values" />
                 <data android:mimeType="application/vnd.ms-excel" />
+                <data android:mimeType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" />
             </intent-filter>
-
             <!-- «Abrir con Cuadre» desde el gestor de archivos o las descargas (solo content://) -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
@@ -52,7 +53,9 @@
                 <data android:mimeType="application/x-csv" />
                 <data android:mimeType="text/tab-separated-values" />
                 <data android:mimeType="application/vnd.ms-excel" />
+                <data android:mimeType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" />
             </intent-filter>
+            <!-- /cuadre:compartir -->
 
         </activity>
 

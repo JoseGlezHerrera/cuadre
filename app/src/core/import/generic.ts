@@ -34,6 +34,7 @@ const NAMES: Record<keyof ProfileColumns, readonly string[]> = {
   description: [
     "concepto", "descripcion", "movimiento", "detalle", "concepto ampliado", "description", "payee", "partner name",
     "beneficiario", "details", "transaction details", "memo", "texto", "verwendungszweck", "concepto movimiento",
+    "operacion",
   ],
   amount: [
     "importe", "importe eur", "importe euros", "importe en euros", "cantidad", "monto", "amount", "amount eur",
@@ -41,7 +42,7 @@ const NAMES: Record<keyof ProfileColumns, readonly string[]> = {
   ],
   debit: ["cargo", "cargos", "debe", "debito", "debit", "gasto", "gastos", "salida", "paid out", "money out", "importe cargo"],
   credit: ["abono", "abonos", "haber", "credito", "credit", "ingreso", "ingresos", "entrada", "paid in", "money in", "importe abono"],
-  balance: ["saldo", "saldo eur", "saldo disponible", "saldo contable", "balance", "kontostand"],
+  balance: ["saldo", "saldo eur", "saldo disponible", "saldo contable", "disponible", "balance", "kontostand"],
   currency: ["moneda", "divisa", "currency", "waehrung", "wahrung"],
 };
 
@@ -137,7 +138,12 @@ export function suggestMapping(table: Table): MappingSuggestion {
   };
   const taken = new Set<number>();
   const byName = (field: keyof ProfileColumns, contains: readonly string[] = [], not: readonly string[] = []) => {
-    let i = keys.findIndex((k, c) => !taken.has(c) && NAMES[field].includes(k));
+    // Por orden de preferencia del nombre, no de posición: «Concepto» antes que «Movimiento» u «Operación»
+    let i = -1;
+    for (const name of NAMES[field]) {
+      i = keys.findIndex((k, c) => !taken.has(c) && k === name);
+      if (i >= 0) break;
+    }
     if (i < 0 && contains.length) {
       i = keys.findIndex((k, c) => !taken.has(c) && contains.some((w) => k.includes(w)) && !not.some((w) => k.includes(w)));
     }

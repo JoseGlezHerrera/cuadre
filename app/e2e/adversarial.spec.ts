@@ -50,7 +50,7 @@ test.describe("modo adversario", () => {
       [file("enorme.csv", Buffer.alloc(10 * 1024 * 1024 + 1, 0x61)), /más de 10 MB/],
       [file("comillas.csv", `${csv()}\n"sin cerrar,`), /Comillas sin cerrar/],
       [file("extracto.pdf", "%PDF-1.7\n%âãÏÓ", "application/pdf"), /Es un PDF/],
-      [file("movimientos.xlsx", Buffer.from([0x50, 0x4b, 0x03, 0x04, 0x14, 0, 0, 0])), /\.xlsx/],
+      [file("movimientos.xlsx", Buffer.from([0x50, 0x4b, 0x03, 0x04, 0x14, 0, 0, 0])), /dañado/],
       [file("roto.xls", xls.subarray(0, 1600), "application/vnd.ms-excel"), /dañado/],
       [file("nota.txt", "Hola,\nesto no es un extracto", "text/plain"), /No parece un export de movimientos/],
     ];
