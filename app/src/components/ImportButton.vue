@@ -9,7 +9,7 @@ const props = defineProps<{ label?: string; variant?: "primary" | "tonal" | "gho
 // (se valida el contenido). En la web se sugieren los formatos que la app sabe leer.
 const accept = Capacitor.isNativePlatform()
   ? undefined
-  : ".csv,.tsv,.txt,.xls,.n43,.q43,.aeb,.aeb43,.csb43,text/csv,text/plain,text/tab-separated-values,application/vnd.ms-excel";
+  : ".csv,.tsv,.txt,.xls,.xlsx,.n43,.q43,.aeb,.aeb43,.csb43,text/csv,text/plain,text/tab-separated-values,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
 function onFile(ev: Event) {
   const el = ev.target as HTMLInputElement;

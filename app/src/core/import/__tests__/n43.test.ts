@@ -41,9 +41,9 @@ const SANTANDER = [
 ];
 
 describe("Norma 43", () => {
-  it("se reconoce por el contenido, no por la extensión", () => {
+  it("se reconoce por el contenido, no por la extensión", async () => {
     expect(n43Importer.detect(text())).toBeGreaterThanOrEqual(0.9);
-    const a = analyzeFile({ name: "extracto.txt", bytes: new Uint8Array(N43) }, []);
+    const a = await analyzeFile({ name: "extracto.txt", bytes: new Uint8Array(N43) }, []);
     expect(a.kind === "parsed" && a.parse.importer).toBe("n43");
     expect(n43Importer.detect("Fecha;Concepto;Importe\n11/12/2026;Café;-1")).toBe(0);
     expect(n43Importer.detect(`11${"0".repeat(78)}`)).toBe(0); // una sola línea no basta
@@ -53,13 +53,13 @@ describe("Norma 43", () => {
     expect(n43Importer.detect(lines.join("\r\n"))).toBeGreaterThanOrEqual(0.9);
   });
 
-  it("los mismos movimientos que el Excel del banco, con su saldo, y el IBAN reconstruido", () => {
+  it("los mismos movimientos que el Excel del banco, con su saldo, y el IBAN reconstruido", async () => {
     const p = parseN43(text());
     expect(p.invalidCount).toBe(0);
     expect(p.warnings).toEqual([]);
     expect(p.account).toBe("CaixaBank ···3456");
     expect(p.ownIbans).toEqual([IBAN]);
-    const xls = analyzeFile({ name: "c.xls", bytes: new Uint8Array(readFileSync(join(FIXTURES, "caixabank-ejemplo.xls"))) }, []);
+    const xls = await analyzeFile({ name: "c.xls", bytes: new Uint8Array(readFileSync(join(FIXTURES, "caixabank-ejemplo.xls"))) }, []);
     if (xls.kind !== "parsed") throw new Error("se esperaba el Excel");
     const pick = (rows: typeof p.rows) => rows.map((r) => [r.date, r.amount, r.balance]);
     expect(pick(p.rows)).toEqual(pick(xls.parse.rows));
@@ -141,9 +141,9 @@ describe("Norma 43", () => {
     expect(p.rows.every((r) => r.balance === null)).toBe(true);
   });
 
-  it("dos exports que se solapan no duplican nada, y Excel + Norma 43 del mismo periodo tampoco", () => {
+  it("dos exports que se solapan no duplican nada, y Excel + Norma 43 del mismo periodo tampoco", async () => {
     const n43 = parseN43(text());
-    const xls = analyzeFile({ name: "c.xls", bytes: new Uint8Array(readFileSync(join(FIXTURES, "caixabank-ejemplo.xls"))) }, []);
+    const xls = await analyzeFile({ name: "c.xls", bytes: new Uint8Array(readFileSync(join(FIXTURES, "caixabank-ejemplo.xls"))) }, []);
     if (xls.kind !== "parsed") throw new Error("se esperaba el Excel");
     // Norma 43 dos veces (un mes y luego el mismo mes): nada nuevo
     const once = importParsed(emptyData(), n43).data;

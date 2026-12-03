@@ -135,6 +135,8 @@ export function readCfbStream(buf: Uint8Array, names: readonly string[]): Uint8A
   const root = entries[0];
   if (!root || root.type !== 5) throw damaged();
   const wanted = names.map((n) => n.toLowerCase());
+  // Un .xlsx o .xls con contraseña es un contenedor OLE2 con el libro cifrado dentro
+  if (entries.some((e) => e.type === 2 && e.name === "EncryptedPackage")) throw new ImportError("El archivo está protegido con contraseña: quítasela en Excel o exporta los movimientos en CSV.");
   const target = entries.find((e) => e.type === 2 && wanted.includes(e.name.toLowerCase()));
   if (!target) throw new ImportError("El archivo de Excel no tiene ninguna hoja de cálculo que leer.");
   if (target.size === 0) throw damaged();
@@ -179,6 +181,7 @@ const R = {
   FORMULA: 0x0006,
   STRING: 0x0207,
   BOOLERR: 0x0205,
+  FILEPASS: 0x002f,
 } as const;
 
 interface Rec {
@@ -416,6 +419,7 @@ export function parseBiff8(s: Uint8Array): XlsWorkbook {
   for (let rec = recordAt(s, pos); rec && rec.type !== R.EOF; rec = recordAt(s, pos)) {
     pos = rec.next;
     const d = rec.data;
+    if (rec.type === R.FILEPASS) throw new ImportError("El archivo está protegido con contraseña: quítasela en Excel o exporta los movimientos en CSV.");
     if (rec.type === R.BOUNDSHEET) {
       if (d.length < 8) throw damaged();
       const offset = readU32(d, 0);

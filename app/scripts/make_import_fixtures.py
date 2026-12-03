@@ -9,12 +9,17 @@ movimiento por fila, el más reciente primero, con fechas e importes como celdas
 movimientos se escriben también como Norma 43 (cuaderno 43 de la AEB, Latin-1 y CRLF), para probar que el
 mismo extracto en dos formatos no se duplica.
 
-Uso (solo hace falta para regenerarlos):  pip install xlwt  &&  python3 app/scripts/make_import_fixtures.py
+Además, «banco-ejemplo.xlsx»: un .xlsx (escrito con xlsxwriter) de un banco cualquiera, inventado, con la
+forma de los exports de Santander: títulos con la cuenta y el titular encima de la tabla, fechas de Excel,
+saldos como fórmulas (con su valor guardado) y un importe escrito como texto.
+
+Uso (solo hace falta para regenerarlos):  pip install xlwt xlsxwriter  &&  python3 app/scripts/make_import_fixtures.py
 """
 import datetime as dt
 from decimal import Decimal
 from pathlib import Path
 
+import xlsxwriter
 import xlwt
 
 OUT = Path(__file__).resolve().parent.parent / "src" / "core" / "import" / "__tests__" / "fixtures"
@@ -133,9 +138,61 @@ def write_n43(path: Path) -> None:
     path.write_bytes(("\r\n".join(lines) + "\r\n").encode("latin-1"))
 
 
+# Banco inventado para el .xlsx: del más reciente al más antiguo (fecha, concepto, importe)
+GENERIC_OPENING = Decimal("850.00")
+GENERIC_MOVES = [
+    ("2026-11-03", "COMPRA EN PANADERIA DEMO, MADRID, TARJETA 1234XXXXXXXX5678 , COMISION 0,00", "-3.40"),
+    ("2026-11-04", "BIZUM A FAVOR DE ANA EJEMPLO CONCEPTO: CENA", "-25.00"),
+    ("2026-11-05", "TRANSFERENCIA DE EMPRESA EJEMPLO SL, CONCEPTO NOMINA NOVIEMBRE", "1720.50"),
+    ("2026-11-05", "RECIBO COMPAÑIA DE AGUAS DEMO Nº RECIBO 0001", "-31.75"),
+    ("2026-11-09", "PAGO MOVIL EN GASOLINERA DEMO, TELDE, TARJ. :*5678", "-45.00"),
+    ("2026-11-12", "RETIRADA DE EFECTIVO EN CAJERO AUTOMATICO 0000", "-60.00"),
+    ("2026-11-20", "COMISION DE MANTENIMIENTO", "-2.00"),
+]
+
+
+def write_xlsx(path: Path) -> None:
+    wb = xlsxwriter.Workbook(str(path))
+    ws = wb.add_worksheet("Movimientos")
+    bold = wb.add_format({"bold": True})
+    date_fmt = wb.add_format({"num_format": "dd/mm/yyyy"})
+    money = wb.add_format({"num_format": '#,##0.00 "€"'})
+    ws.write(0, 0, "Movimientos de la cuenta", bold)
+    ws.write(1, 0, "Cuenta: ES** **** **** **** **** 4321")
+    ws.write(2, 0, "Titular: LAURA EJEMPLO PRUEBA")
+    header = ["Fecha operación", "Fecha valor", "Concepto", "Importe", "Saldo"]
+    for c, h in enumerate(header):
+        ws.write(4, c, h, bold)
+    balance = GENERIC_OPENING
+    rows = []
+    for date, concept, amount in GENERIC_MOVES:
+        balance += Decimal(amount)
+        rows.append((dt.date.fromisoformat(date), concept, Decimal(amount), balance))
+    rows.reverse()  # el más reciente arriba, como en el banco
+    first = 5
+    for i, (date, concept, amount, bal) in enumerate(rows):
+        r = first + i
+        ws.write_datetime(r, 0, dt.datetime.combine(date, dt.time()), date_fmt)
+        ws.write_datetime(r, 1, dt.datetime.combine(date, dt.time()), date_fmt)
+        ws.write(r, 2, concept)
+        if i == 2:
+            ws.write_string(r, 3, f"\u2212{-amount:.2f} €".replace(".", ","))  # importe como texto, con «−»
+        else:
+            ws.write_number(r, 3, float(amount), money)
+        if i == len(rows) - 1:
+            ws.write_number(r, 4, float(bal), money)
+        else:
+            # Saldo = saldo de la fila de abajo (anterior) + importe; con su valor guardado, como hace Excel
+            ws.write_formula(r, 4, f"=E{r + 2}+{float(amount)}", money, float(bal))
+    info = wb.add_worksheet("Información")
+    info.write(0, 0, "Documento informativo. Los movimientos pueden tardar en reflejarse.")
+    wb.close()
+
+
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
     write_xls(OUT / "caixabank-ejemplo.xls")
     write_csv(OUT / "caixabank-ejemplo.csv")
     write_n43(OUT / "caixabank-ejemplo.n43")
+    write_xlsx(OUT / "banco-ejemplo.xlsx")
     print(f"IBAN de ejemplo: {IBAN}")

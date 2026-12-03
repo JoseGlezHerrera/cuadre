@@ -21,7 +21,6 @@ import { sniffDelimiter, tokenize } from "./csv";
 import { findProfile, hasStatementRows, parseWithProfile, suggestMapping, type MappingSuggestion } from "./generic";
 import { trPreset } from "./tr";
 import type { DocumentImporter, ImportParse, Preset, Table } from "./types";
-import { readXls } from "./xls";
 
 export const PRESETS: readonly Preset[] = [trPreset, caixabankPreset];
 
@@ -34,24 +33,29 @@ const KNOWN_FORMATS: { name: string; test: (text: string) => boolean }[] = [
   { name: "CAMT.053 (ISO 20022)", test: (t) => /camt\.053/i.test(t.slice(0, 4096)) },
 ];
 
-const SUPPORTED = "Cuadre lee exports de movimientos en CSV y en Excel 97-2003 (.xls)";
+const SUPPORTED = "Cuadre lee exports de movimientos en CSV, Excel (.xlsx y .xls) y Norma 43";
 
 export type Analysis =
   | { kind: "parsed"; parse: ImportParse; profile: ImportProfile | null }
   | { kind: "mapping"; table: Table; suggestion: MappingSuggestion };
 
-/** Bytes → tablas (una por hoja en un Excel). Lanza ImportError con un mensaje para el usuario. */
-export function readTables(file: InputFile): Table[] {
+/**
+ * Bytes → tablas (una por hoja en un Excel). Lanza ImportError con un mensaje para el usuario. Los lectores
+ * de Excel se cargan solo cuando hacen falta, para no pesar en el arranque de la app.
+ */
+export async function readTables(file: InputFile): Promise<Table[]> {
   checkSize(file.bytes);
   switch (sniffContainer(file.bytes)) {
     case "cfb": {
+      const { readXls } = await import("./xls");
       const wb = readXls(file.bytes);
       return wb.sheets.map((s) => ({ rows: s.rows, format: "xls" as const, date1904: wb.date1904, sheetName: s.name }));
     }
-    case "zip":
-      throw new ImportError(
-        `Parece un Excel moderno (.xlsx) o un archivo comprimido, que aún no sé leer. ${SUPPORTED}: descárgalo así desde tu banco, o ábrelo y guárdalo como CSV.`,
-      );
+    case "zip": {
+      const { readXlsx } = await import("./xlsx");
+      const wb = await readXlsx(file.bytes);
+      return wb.sheets.map((s) => ({ rows: s.rows, format: "xlsx" as const, date1904: wb.date1904, sheetName: s.name }));
+    }
     case "pdf":
       throw new ImportError(
         `Es un PDF. ${SUPPORTED}: en la app o la web de tu banco busca «Exportar» o «Descargar» y elige Excel o CSV.`,
@@ -76,13 +80,13 @@ export function readTables(file: InputFile): Table[] {
 }
 
 /** Qué hacer con un archivo: importarlo directamente o pedir el mapeo de columnas. */
-export function analyzeFile(file: InputFile, profiles: readonly ImportProfile[]): Analysis {
+export async function analyzeFile(file: InputFile, profiles: readonly ImportProfile[]): Promise<Analysis> {
   if (DOCUMENTS.length && file.bytes.length && sniffContainer(file.bytes) === "text") {
     checkSize(file.bytes);
     const { text } = decodeText(file.bytes);
     for (const d of DOCUMENTS) if (d.detect(text) >= 0.8) return { kind: "parsed", parse: d.parse(text), profile: null };
   }
-  const tables = readTables(file).filter((t) => t.rows.some((r) => r.some((c) => c !== null && c !== "")));
+  const tables = (await readTables(file)).filter((t) => t.rows.some((r) => r.some((c) => c !== null && c !== "")));
   if (!tables.length) throw new ImportError("El archivo no contiene movimientos.");
 
   // Un formato que ya enseñaste a la app manda: el resultado no cambia aunque luego se añada un banco nuevo

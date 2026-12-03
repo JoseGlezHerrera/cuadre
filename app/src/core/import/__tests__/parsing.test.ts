@@ -220,6 +220,10 @@ describe("operación deducida del concepto", () => {
     ["INTERESES DEUDORES", -3, false, "fee"],
     ["COMISIÓN MANTENIMIENTO", -6, false, "fee"],
     ["COMPRA TARJ. 5402XXXXXXXX1234 MERCADONA", -20, false, "card"],
+    ["COMPRA EN PANADERIA DEMO, MADRID, TARJETA 1234XXXXXXXX5678 , COMISION 0,00", -2.5, false, "card"],
+    ["PAGO MOVIL EN BAR DEMO, TEULADA, TARJ. :*123456", -3, false, "card"],
+    ["COMISION DE MANTENIMIENTO", -6, false, "fee"],
+    ["RETIRADA DE EFECTIVO EN CAJERO AUTOMATICO", -40, false, "cash"],
     ["DEVOLUCION WWW.AMAZON", 35.5, false, "card"],
     ["CRV*FARMACIA CENTRAL", -12.45, false, "card"],
     ["TRANSFORMACIONES DEMO SL", -100, false, "card"], // no es una transferencia
@@ -238,6 +242,8 @@ describe("operación deducida del concepto", () => {
     expect(cleanMerchant("PAYPAL *NETFLIX")).toBe("NETFLIX");
     expect(cleanMerchant("COMPRA TARJ. 5402XXXXXXXX1234 MERCADONA")).toBe("MERCADONA");
     expect(cleanMerchant("ANTHROPIC* CLAUDE")).toBe("ANTHROPIC* CLAUDE");
+    expect(cleanMerchant("COMPRA EN PANADERIA DEMO, MADRID, TARJETA 1234XXXXXXXX5678 , COMISION 0,00")).toBe("PANADERIA DEMO, MADRID");
+    expect(cleanMerchant("PAGO MOVIL EN GASOLINERA DEMO, TELDE, TARJ. :*5678")).toBe("GASOLINERA DEMO, TELDE");
   });
 
   it("IBAN: comprueba el dígito de control y se reconstruye desde la cuenta (CCC)", () => {
