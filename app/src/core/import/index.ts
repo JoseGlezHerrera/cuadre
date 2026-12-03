@@ -16,13 +16,15 @@
 import type { ImportProfile } from "../types";
 import { ImportError, checkSize, decodeText, sniffContainer, type InputFile } from "./bytes";
 import { caixabankPreset } from "./caixabank";
+import { n26Preset } from "./n26";
+import { revolutPreset } from "./revolut";
 import { n43Importer } from "./n43";
 import { sniffDelimiter, tokenize } from "./csv";
 import { findProfile, hasStatementRows, parseWithProfile, suggestMapping, type MappingSuggestion } from "./generic";
 import { trPreset } from "./tr";
 import type { DocumentImporter, ImportParse, Preset, Table } from "./types";
 
-export const PRESETS: readonly Preset[] = [trPreset, caixabankPreset];
+export const PRESETS: readonly Preset[] = [trPreset, caixabankPreset, revolutPreset, n26Preset];
 
 export type { DocumentImporter };
 export const DOCUMENTS: readonly DocumentImporter[] = [n43Importer];

@@ -115,7 +115,7 @@ async function wipe() {
           <span class="row-main">
             <span>Importar movimientos</span>
             <span class="muted xsmall">
-              Trade Republic (CSV), CaixaBank o imagin (Excel), la Norma 43 de cualquier banco español y el CSV o Excel
+              Trade Republic, CaixaBank o imagin, Revolut, N26, la Norma 43 de cualquier banco español y el CSV o Excel
               de cualquier otro. También puedes usar «Compartir» → Cuadre desde la app del banco. Lo repetido se ignora,
               aunque llegue en otro formato.
             </span>

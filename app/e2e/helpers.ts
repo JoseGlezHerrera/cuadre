@@ -9,6 +9,8 @@ export const SAMPLE_CSV = join(here, "..", "src", "core", "__tests__", "fixtures
 export const CAIXABANK_XLS = join(here, "..", "src", "core", "import", "__tests__", "fixtures", "caixabank-ejemplo.xls");
 export const BANK_XLSX = join(here, "..", "src", "core", "import", "__tests__", "fixtures", "banco-ejemplo.xlsx");
 export const CAIXABANK_CSV = join(here, "..", "src", "core", "import", "__tests__", "fixtures", "caixabank-ejemplo.csv");
+export const REVOLUT_CSV = join(here, "..", "src", "core", "import", "__tests__", "fixtures", "revolut-ejemplo.csv");
+export const N26_CSV = join(here, "..", "src", "core", "import", "__tests__", "fixtures", "n26-ejemplo.csv");
 export const CAIXABANK_N43 = join(here, "..", "src", "core", "import", "__tests__", "fixtures", "caixabank-ejemplo.n43");
 export const HEADER = readFileSync(SAMPLE_CSV, "utf8").split("\n")[0];
 

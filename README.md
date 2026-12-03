@@ -3,7 +3,7 @@
 [![CI](https://github.com/JoseGlezHerrera/cuadre/actions/workflows/ci.yml/badge.svg)](https://github.com/JoseGlezHerrera/cuadre/actions/workflows/ci.yml)
 [![Pages](https://github.com/JoseGlezHerrera/cuadre/actions/workflows/pages.yml/badge.svg)](https://joseglezherrera.github.io/cuadre/)
 
-App de finanzas personales que lee tus movimientos (**Trade Republic**, **CaixaBank / imagin**, la **Norma 43** de cualquier banco español o el CSV o Excel de **cualquier banco**) y te dice cuánto te ha sobrado cada mes, cuánto ganarías si vendes hoy y cuánto pagarás en la Renta.
+App de finanzas personales que lee tus movimientos (**Trade Republic**, **CaixaBank / imagin**, **Revolut**, **N26**, la **Norma 43** de cualquier banco español o el CSV o Excel de **cualquier banco**) y te dice cuánto te ha sobrado cada mes, cuánto ganarías si vendes hoy y cuánto pagarás en la Renta.
 
 Funciona **sin servidor y sin conexión**: los archivos se procesan en el propio dispositivo y los datos no salen de él.
 
@@ -15,7 +15,7 @@ Funciona **sin servidor y sin conexión**: los archivos se procesan en el propio
 
 ## Qué hace
 
-- **Varios bancos**: Trade Republic (CSV), CaixaBank o imagin (Excel o CSV) y la Norma 43 (cuaderno 43 de la AEB) de cualquier banco español se reconocen solos; para cualquier otro banco, la primera vez dices qué columna es qué y el formato se recuerda. En Android, «Compartir → Cuadre» desde la app del banco importa el archivo sin buscarlo en Descargas.
+- **Varios bancos**: Trade Republic (CSV), CaixaBank o imagin (Excel o CSV), Revolut y N26 (CSV) y la Norma 43 (cuaderno 43 de la AEB) de cualquier banco español se reconocen solos; para cualquier otro banco, la primera vez dices qué columna es qué y el formato se recuerda. En Android, «Compartir → Cuadre» desde la app del banco importa el archivo sin buscarlo en Descargas.
 - **Estado de cada cuenta** (Ajustes): hasta qué día está al día y, si el banco da el saldo tras cada movimiento (CaixaBank, Norma 43 o un formato con columna de saldo), si falta un tramo entre dos importaciones. Sin saldo no se afirma nada: solo la fecha.
 - **Resumen del mes**: lo que te ha sobrado (o faltado), ingresos frente a gastos, invertido, saldo, los últimos 6 meses y avisos útiles («Restauración: un 77 % más que tu media»).
 - **Movimientos**: buscador, filtros, totales por día, categorías automáticas (MCC y palabras clave) que puedes corregir y convertir en reglas, y «deshacer».
@@ -54,11 +54,11 @@ Requisitos: Node ≥ 22.18 (ejecuta TypeScript directamente) y, para Android, An
 cd app
 npm ci --ignore-scripts
 npm run dev              # http://localhost:5173 (en web, los datos van a IndexedDB)
-npm test                 # 276 pruebas unitarias (importadores, .xls, FIFO, Renta, copias, fuzz, rendimiento)
+npm test                 # 285 pruebas unitarias (importadores, .xls, FIFO, Renta, copias, fuzz, rendimiento)
 npm run typecheck        # vue-tsc, también las pruebas y los scripts
 npm run build:site       # build de la app + web completa en ../site-dist
 npx playwright install chromium   # solo la primera vez
-npm run test:e2e         # 94 pruebas E2E en móvil (Pixel 7) y escritorio, sobre el build real
+npm run test:e2e         # 96 pruebas E2E en móvil (Pixel 7) y escritorio, sobre el build real
 npm run store:screenshots && python3 scripts/make_web_images.py   # capturas de Play y de la web
 ```
 
@@ -70,7 +70,7 @@ Un archivo entra siempre por el mismo sitio (`src/core/import/index.ts`), lo eli
 
 1. **Qué es, por su contenido** (no por la extensión): Norma 43, Excel (`.xlsx` y `.xls`, con lectores propios y sin dependencias), texto en UTF-8, UTF-16 o Windows-1252 con cualquier separador, o algo que no se puede leer (PDF, `.ods`, una web disfrazada de Excel, OFX, CAMT.053, un Excel con contraseña), con un mensaje que dice qué hacer.
 2. **Formatos que ya enseñaste a la app**: se reconocen por su cabecera y se usan tal cual.
-3. **Bancos conocidos** (`PRESETS`): Trade Republic y CaixaBank, que se reconocen solos. La **Norma 43** (`n43.ts`, posiciones del cuaderno 43 de AEB/CECA/UNACC de junio de 2012) lee varias cuentas por fichero, reconstruye el IBAN con sus dígitos de control, deduce la operación del concepto común y comprueba que saldo inicial + movimientos = saldo final (y los totales del registro 33): si no cuadra, importa pero avisa y no da saldos.
+3. **Bancos conocidos** (`PRESETS`): Trade Republic, CaixaBank, Revolut (solo lo completado, comisión aparte, una cuenta por producto; lo que no es EUR no se importa y se avisa) y N26 (sus dos formatos de CSV; cada Space es una cuenta, y el IBAN de la otra parte marca solos los traspasos con tus cuentas), que se reconocen solos. La **Norma 43** (`n43.ts`, posiciones del cuaderno 43 de AEB/CECA/UNACC de junio de 2012) lee varias cuentas por fichero, reconstruye el IBAN con sus dígitos de control, deduce la operación del concepto común y comprueba que saldo inicial + movimientos = saldo final (y los totales del registro 33): si no cuadra, importa pero avisa y no da saldos.
 4. Si no, **mapeo de columnas** con una propuesta automática y vista previa; se guarda en el dispositivo, en las copias de seguridad, y se puede olvidar en Ajustes.
 
 Los lectores de Excel se cargan solo al abrir un Excel (no pesan en el arranque) y leen únicamente valores: de una fórmula, el resultado guardado; nunca se evalúa nada. El de `.xlsx` (`zip.ts`, `xml.ts`, `xlsx.ts`) usa el `DecompressionStream` del propio navegador; cuenta el tamaño descomprimido mientras descomprime (las bombas ZIP se cortan), comprueba el CRC, rechaza ZIP cifrados y ZIP64 y no admite `<!DOCTYPE>`, así que no hay entidades externas que expandir. No usa SheetJS: el paquete de npm lleva años sin actualizarse y tiene vulnerabilidades conocidas.

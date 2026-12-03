@@ -1,0 +1,8 @@
+"Booking Date","Value Date","Partner Name","Partner Iban","Type","Payment Reference","Account Name","Amount (EUR)","Original Amount","Original Currency","Exchange Rate"
+"2026-11-02","2026-11-02","EMPRESA EJEMPLO SL","ES9100491500051234567892","Credit Transfer","Nomina noviembre","Main Account","1500.00","","",""
+"2026-11-03","2026-11-03","MERCADONA","","Presentment","","Main Account","-23.45","","",""
+"2026-11-05","2026-11-05","COMPAÑIA DE LUZ DEMO","DE89370400440532013000","Direct Debit","Recibo luz octubre","Main Account","-45.60","","",""
+"2026-11-08","2026-11-09","Hotel Demo NYC","","Presentment","","Main Account","-11.10","-12.00","USD","1.0811"
+"2026-11-15","2026-11-15","","","ATM","Cajero Demo","Main Account","-50.00","","",""
+"2026-11-19","2026-11-19","LAURA EJEMPLO PRUEBA","ES1921009999110000123456","Debit Transfer","A mi CaixaBank","Main Account","-200.00","","",""
+"2026-11-21","2026-11-21","","","Space Transfer","Hucha viaje","Viaje","100.00","","",""
