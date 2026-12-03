@@ -78,4 +78,7 @@
     -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Recordatorios: avisos locales sin alarmas exactas; el plugin declara permisos que no hacen falta -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" tools:node="remove" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" tools:node="remove" />
 </manifest>

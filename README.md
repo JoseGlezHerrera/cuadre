@@ -16,7 +16,8 @@ Funciona **sin servidor y sin conexión**: los archivos se procesan en el propio
 ## Qué hace
 
 - **Varios bancos**: Trade Republic (CSV), CaixaBank o imagin (Excel o CSV), Revolut y N26 (CSV) y la Norma 43 (cuaderno 43 de la AEB) de cualquier banco español se reconocen solos; para cualquier otro banco, la primera vez dices qué columna es qué y el formato se recuerda. En Android, «Compartir → Cuadre» desde la app del banco importa el archivo sin buscarlo en Descargas.
-- **Estado de cada cuenta** (Ajustes): hasta qué día está al día y, si el banco da el saldo tras cada movimiento (CaixaBank, Norma 43 o un formato con columna de saldo), si falta un tramo entre dos importaciones. Sin saldo no se afirma nada: solo la fecha.
+- **Estado de cada cuenta** (Ajustes): hasta qué día está al día y, si el banco da el saldo tras cada movimiento (CaixaBank, Revolut, Norma 43 o un formato con columna de saldo), si falta un tramo entre dos importaciones. Sin saldo no se afirma nada: solo la fecha.
+- **Recordatorios para importar** (Android): por cuenta, «Hace 30 días que no importas CaixaBank» cuando pasan los días que elijas (7 a 90) sin importarla, y cada tantos días más mientras no lo hagas. Son notificaciones locales del propio móvil, sin servidor: el permiso se pide al activar el primero y el aviso solo dice el nombre del banco, nunca importes ni saldos.
 - **Resumen del mes**: lo que te ha sobrado (o faltado), ingresos frente a gastos, invertido, saldo, los últimos 6 meses y avisos útiles («Restauración: un 77 % más que tu media»).
 - **Movimientos**: buscador, filtros, totales por día, categorías automáticas (MCC y palabras clave) que puedes corregir y convertir en reglas, y «deshacer».
 - **Cuentas propias**: los traspasos entre tus cuentas no cuentan como gasto ni como ingreso. El IBAN de un extracto de CaixaBank se marca solo como tuyo, y si un lado de un traspaso ya es interno, su otro lado en otra cuenta tuya (mismo importe, ±4 días) también.
@@ -54,7 +55,7 @@ Requisitos: Node ≥ 22.18 (ejecuta TypeScript directamente) y, para Android, An
 cd app
 npm ci --ignore-scripts
 npm run dev              # http://localhost:5173 (en web, los datos van a IndexedDB)
-npm test                 # 285 pruebas unitarias (importadores, .xls, FIFO, Renta, copias, fuzz, rendimiento)
+npm test                 # 304 pruebas unitarias (importadores, .xls, FIFO, Renta, copias, fuzz, rendimiento)
 npm run typecheck        # vue-tsc, también las pruebas y los scripts
 npm run build:site       # build de la app + web completa en ../site-dist
 npx playwright install chromium   # solo la primera vez
@@ -126,6 +127,7 @@ Si regeneras `android/` (`npx cap add android`), vuelve a aplicar `python3 scrip
 ## Seguridad y privacidad
 
 - **Sin red**: no hay servidor, analítica ni SDK de terceros. CSP con `connect-src 'self'`, `object-src 'none'`, `base-uri 'none'`, `form-action 'none'` y `frame-src 'none'`. En la web publicada, además, `script-src 'self'` sin excepciones; en Android se mantiene `'unsafe-inline'` porque Capacitor puede inyectar su puente como script en línea. Las pruebas E2E fallan si la app hace cualquier petición externa.
+- **Recordatorios sin alarmas exactas**: se quitan del manifiesto `SCHEDULE_EXACT_ALARM` y `WAKE_LOCK`, que declara el plugin de notificaciones y no hacen falta; quedan `POST_NOTIFICATIONS` (pedido en contexto) y `RECEIVE_BOOT_COMPLETED` (el plugin reprograma los avisos al reiniciar el móvil; además, la app los recalcula cada vez que se abre). Canal y aviso con visibilidad privada en la pantalla de bloqueo.
 - **Almacenamiento privado** (`Directory.Data`) con escritura A/B y número de secuencia. Si una copia interna está dañada se carga la anterior y se avisa; si no se puede leer ninguna, la app bloquea las escrituras y ofrece restaurar o empezar de cero (nunca sobrescribe en silencio).
 - **Sin copias automáticas**: `allowBackup=false` y `dataExtractionRules` excluyen todo de la nube y de la transferencia entre móviles.
 - **Entrada no fiable**: CSV, Excel, archivos compartidos y copias validados campo a campo, con límites de tamaño y sin caracteres de control ni bidi. El lector de Excel comprueba cada desplazamiento, detecta cadenas de sectores en bucle y acota la memoria; se prueba con 400 archivos corrompidos al azar. Los importes con separadores incoherentes se rechazan con su motivo en vez de leerse mal. Probado contra XSS, contaminación de prototipos, archivos hostiles, valores extremos, fallos de almacenamiento y carreras.

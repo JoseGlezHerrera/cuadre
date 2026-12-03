@@ -95,12 +95,21 @@ export interface ImportProfile {
   createdAt: string;
 }
 
+/** Lo que Cuadre recuerda de cada cuenta: cuándo la importaste por última vez y si quieres que te lo recuerde. */
+export interface AccountPref {
+  account: string;
+  lastImportAt: string | null; // ISO; última vez que importaste un archivo con movimientos de esta cuenta
+  remind: boolean; // aviso local si pasan `remindDays` días sin importarla
+  remindDays: number;
+}
+
 export interface Settings {
   ownIbans: string[];
   ownNames: string[];
   reviewedAccounts: boolean; // el usuario ya revisó qué cuentas son suyas
   sellFee: string; // comisión del bróker por venta, en € (TR: 1 €; 2 € con Direct Price)
   importProfiles: ImportProfile[];
+  accountPrefs: AccountPref[];
 }
 
 export const DEFAULT_SELL_FEE = "1";
@@ -120,5 +129,5 @@ export const emptyData = (): AppData => ({
   transactions: [],
   rules: [],
   prices: [],
-  settings: { ownIbans: [], ownNames: [], reviewedAccounts: false, sellFee: DEFAULT_SELL_FEE, importProfiles: [] },
+  settings: { ownIbans: [], ownNames: [], reviewedAccounts: false, sellFee: DEFAULT_SELL_FEE, importProfiles: [], accountPrefs: [] },
 });

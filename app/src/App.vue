@@ -10,6 +10,7 @@ import NavBar from "./components/NavBar.vue";
 import Sheet from "./components/Sheet.vue";
 import Snackbar from "./components/Snackbar.vue";
 import { importFrom } from "./importFlow";
+import { reminders, remindersSupported } from "./native/reminders";
 import { listenForSharedFiles } from "./native/shareIntent";
 import { store } from "./store";
 import { closeTop, confirmDialog, confirmState, errorText, initRouting, notify, openLayers, ui, type Tab } from "./ui";
@@ -77,6 +78,8 @@ async function removeDemo() {
 // desactiva el manejador para que el sistema haga su animación de volver al inicio.
 let backHandle: PluginListenerHandle | null = null;
 let stopShare: (() => void) | null = null;
+let resumeHandle: PluginListenerHandle | null = null;
+let stopReminders: (() => void) | null = null;
 const needsBack = computed(() => openLayers.value > 0 || ui.tab !== "resumen");
 watch(needsBack, (enabled) => {
   if (Capacitor.isNativePlatform()) CapApp.toggleBackButtonHandler({ enabled }).catch(() => undefined);
@@ -98,12 +101,24 @@ onMounted(async () => {
       (message) => notify(message, { kind: "error" }),
     ).catch(() => null);
   }
+  if (remindersSupported()) {
+    // Recordatorios: se cuadran con los datos al abrir, al volver a la app (el permiso pudo cambiar en los
+    // ajustes del móvil) y tras cada cambio (importar, activar un aviso, restaurar una copia, borrar todo)
+    const syncReminders = () => {
+      if (store.loadStatus.value !== "corrupt") void reminders.sync(store.data.value);
+    };
+    syncReminders();
+    stopReminders = watch(() => store.data.value, syncReminders);
+    resumeHandle = await CapApp.addListener("resume", syncReminders).catch(() => null);
+  }
   // Marca para la prueba de humo en emulador (CI); en release Capacitor no reenvía la consola
   console.info("cuadre:ready");
 });
 onBeforeUnmount(() => {
   backHandle?.remove();
   stopShare?.();
+  resumeHandle?.remove();
+  stopReminders?.();
 });
 </script>
 

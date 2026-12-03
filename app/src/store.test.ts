@@ -201,6 +201,29 @@ describe("store", () => {
     expect(second.report.warnings).toEqual([]);
   });
 
+  it("importar apunta cuándo se importó cada cuenta (aunque no traiga nada nuevo) y guarda su recordatorio", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(new Date("2026-12-01T18:00:00Z"));
+      const { store } = await import("./store");
+      await store.init();
+      await importText(store, CSV);
+      const accounts = [...new Set(store.data.value.transactions.map((t) => t.account))];
+      const pref = (lastImportAt: string, remind = false, remindDays = 30) =>
+        accounts.map((account) => ({ account, lastImportAt, remind, remindDays }));
+      expect(disk.saved!.settings.accountPrefs).toEqual(pref("2026-12-01T18:00:00.000Z"));
+      for (const a of accounts) await store.setReminder(a, true, 15);
+      vi.setSystemTime(new Date("2026-12-20T09:00:00Z"));
+      const again = await importText(store, CSV);
+      expect(again.inserted).toBe(0);
+      expect(disk.saved!.settings.accountPrefs).toEqual(pref("2026-12-20T09:00:00.000Z", true, 15));
+      expect(store.data.value).toEqual(disk.saved);
+      await expect(store.setReminder(accounts[0], true, 0)).rejects.toThrow(/cada cuántos días/);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("archivos vacíos o sin movimientos dan error claro", async () => {
     const { store } = await import("./store");
     await store.init();

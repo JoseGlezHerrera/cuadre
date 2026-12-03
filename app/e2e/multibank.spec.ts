@@ -110,6 +110,9 @@ test.describe("varios bancos", () => {
     const status = page.getByTestId("account-status");
     await expect(status).toContainText("Revolut");
     await expect(status).toContainText("N26 · Viaje");
+    // Los recordatorios son notificaciones de Android: en la web no aparecen
+    await expect(page.getByTestId("reminder")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Probar un aviso" })).toHaveCount(0);
   });
 
   test("banco desconocido: se mapean las columnas una vez, se recuerda y se puede olvidar", async ({ page }) => {
