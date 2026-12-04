@@ -4,6 +4,7 @@ import { DEMO_ACCOUNT, DEMO_OWN_IBAN, DEMO_RULES, DEMO_SOURCE, demoPrices, demoT
 import { TR_ACCOUNT, TR_SOURCE, fromTrRow, type TrRow } from "./import/tr";
 import type { ImportParse } from "./import/types";
 import { DECIMAL_RE, big, cashDelta } from "./money";
+import { readAccountPrefs } from "./reminders";
 import {
   DEFAULT_SELL_FEE,
   emptyData,
@@ -443,6 +444,8 @@ export function parseBackup(json: string): AppData {
     // Copias antiguas no tienen este campo: se usa el valor por defecto
     sellFee: typeof raw.settings.sellFee === "string" ? (validFee(raw.settings.sellFee) ?? DEFAULT_SELL_FEE) : DEFAULT_SELL_FEE,
     importProfiles,
+    // Última importación y recordatorios de cada cuenta (las copias antiguas no los traen)
+    accountPrefs: readAccountPrefs(raw.settings.accountPrefs),
   };
   return reclassifyAll({ ...emptyData(), transactions: transactions.sort(byTs), rules, prices, settings });
 }
@@ -482,6 +485,7 @@ export function removeDemo(data: AppData): AppData {
       ...data.settings,
       ownIbans: data.settings.ownIbans.filter((i) => i !== DEMO_OWN_IBAN),
       reviewedAccounts: transactions.length ? data.settings.reviewedAccounts : false,
+      accountPrefs: data.settings.accountPrefs.filter((p) => p.account !== DEMO_ACCOUNT),
     },
   });
 }

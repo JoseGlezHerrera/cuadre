@@ -13,6 +13,11 @@ const config: CapacitorConfig = {
     // (inspeccionable desde chrome://inspect al desarrollar) y lo desactiva en release.
   },
   plugins: {
+    // Recordatorios para importar: icono de la barra de estado con el símbolo de la app y el azul de la marca
+    LocalNotifications: {
+      smallIcon: "ic_stat_cuadre",
+      iconColor: "#0B4F8A",
+    },
     SystemBars: {
       insetsHandling: "css",
       style: "DEFAULT",

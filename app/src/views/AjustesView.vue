@@ -1,12 +1,15 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, onMounted, ref } from "vue";
 import Icon from "../components/Icon.vue";
 import ImportButton from "../components/ImportButton.vue";
 import LicensesSheet from "../components/LicensesSheet.vue";
 import OwnAccounts from "../components/OwnAccounts.vue";
-import { accountStatuses } from "../core/accounts";
+import { accountStatuses, type AccountStatus } from "../core/accounts";
+import { DEMO_SOURCE } from "../core/demo";
+import { REMIND_DAY_OPTIONS, accountPref, planReminders } from "../core/reminders";
 import PrivacySheet from "../components/PrivacySheet.vue";
 import { SITE_URL } from "../config";
+import { reminders, remindersSupported } from "../native/reminders";
 import { readFileText, store } from "../store";
 import { confirmDialog, dayMonth, errorText, notify, ui } from "../ui";
 
@@ -30,6 +33,66 @@ async function run(fn: () => Promise<void>) {
     busy.value = false;
   }
 }
+
+// ---------- Recordatorios para importar (solo en la app de Android) ----------
+const remindersOn = remindersSupported();
+const notifyState = reminders.state;
+const savingReminder = ref<string | null>(null);
+const NO_PERMISSION =
+  "Para avisarte, Cuadre necesita permiso de notificaciones. Actívalo en Ajustes del móvil → Aplicaciones → Cuadre → Notificaciones.";
+const canRemind = (a: AccountStatus) => remindersOn && a.source !== DEMO_SOURCE;
+const pref = (account: string) => accountPref(store.data.value, account);
+const dayOptions = (current: number) => [...new Set([...REMIND_DAY_OPTIONS, current])].sort((a, b) => a - b);
+const nextReminder = computed(() => new Map(planReminders(store.data.value, new Date()).map((p) => [p.account, p.at])));
+const localIso = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const nextText = (account: string) => {
+  if (notifyState.value === "denied") return "Las notificaciones de Cuadre están desactivadas en el móvil: este aviso no saldrá.";
+  const at = nextReminder.value.get(account);
+  return at ? `Próximo aviso: ${dayMonth(localIso(at))}, si no la importas antes` : "";
+};
+onMounted(() => {
+  if (remindersOn) reminders.refresh().catch(() => undefined);
+});
+
+async function toggleReminder(account: string, ev: Event) {
+  const el = ev.target as HTMLInputElement;
+  const on = el.checked;
+  savingReminder.value = account;
+  try {
+    // El permiso se pide aquí, al activar el aviso, y no al abrir la app
+    if (on && (await reminders.ask()) !== "granted") {
+      el.checked = false;
+      notify(NO_PERMISSION, { kind: "error" });
+      return;
+    }
+    await store.setReminder(account, on, pref(account).remindDays);
+  } catch (e) {
+    el.checked = !on;
+    notify(errorText(e), { kind: "error" });
+  } finally {
+    savingReminder.value = null;
+  }
+}
+
+async function changeReminderDays(account: string, ev: Event) {
+  const el = ev.target as HTMLSelectElement;
+  savingReminder.value = account;
+  try {
+    await store.setReminder(account, pref(account).remind, Number(el.value));
+  } catch (e) {
+    el.value = String(pref(account).remindDays);
+    notify(errorText(e), { kind: "error" });
+  } finally {
+    savingReminder.value = null;
+  }
+}
+
+const testReminder = () =>
+  run(async () => {
+    if ((await reminders.test()) === "granted") notify("Te llegará un aviso de prueba en un minuto.");
+    else notify(NO_PERMISSION, { kind: "error" });
+  });
 
 const feeDraft = ref(store.data.value.settings.sellFee.replace(".", ","));
 const saveFee = () =>
@@ -165,7 +228,7 @@ async function wipe() {
     <section v-if="statuses.length" class="section" aria-labelledby="s-status">
       <div class="section-head"><h2 id="s-status">Tus cuentas</h2></div>
       <ul class="group" data-testid="account-status">
-        <li v-for="a in statuses" :key="a.account" class="row">
+        <li v-for="a in statuses" :key="a.account" class="row status">
           <Icon name="wallet" :size="22" />
           <span class="row-main">
             <span class="wrap">{{ a.account }}</span>
@@ -178,13 +241,52 @@ async function wipe() {
               Faltan movimientos entre el {{ dayMonth(g.after) }} y el {{ dayMonth(g.before) }}
             </span>
             <span v-if="a.gaps.length > 3" class="gap xsmall">y {{ a.gaps.length - 3 }} huecos más</span>
+            <span v-if="canRemind(a)" class="remind" data-testid="reminder">
+              <label class="remind-toggle">
+                <span class="small">Recordarme importarla</span>
+                <input
+                  type="checkbox"
+                  role="switch"
+                  class="switch"
+                  :checked="pref(a.account).remind"
+                  :disabled="savingReminder === a.account"
+                  :aria-label="`Recordarme importar ${a.account}`"
+                  @change="toggleReminder(a.account, $event)"
+                />
+              </label>
+              <template v-if="pref(a.account).remind">
+                <span class="remind-when small">
+                  Si pasan
+                  <select
+                    class="select remind-days"
+                    :value="pref(a.account).remindDays"
+                    :disabled="savingReminder === a.account"
+                    :aria-label="`Días sin importar ${a.account} antes del aviso`"
+                    @change="changeReminderDays(a.account, $event)"
+                  >
+                    <option v-for="d in dayOptions(pref(a.account).remindDays)" :key="d" :value="d">{{ d }} días</option>
+                  </select>
+                  sin importar
+                </span>
+                <span class="muted xsmall" :class="{ gap: notifyState === 'denied' }" data-testid="reminder-next">
+                  <Icon v-if="notifyState === 'denied'" name="alert" :size="14" />
+                  {{ nextText(a.account) }}
+                </span>
+              </template>
+            </span>
           </span>
         </li>
       </ul>
       <p class="muted xsmall pad">
-        Los huecos se detectan con el saldo que trae cada movimiento (CaixaBank, Norma 43 y los formatos con columna de
-        saldo). Si el banco no da el saldo, solo se muestra la fecha.
+        Los huecos se detectan con el saldo que trae cada movimiento (CaixaBank, Revolut, Norma 43 y los formatos con
+        columna de saldo). Si el banco no da el saldo, solo se muestra la fecha.
+        <template v-if="remindersOn">
+          Los avisos salen hacia las 10:00 y solo dicen el nombre del banco: nunca importes ni saldos.
+        </template>
       </p>
+      <button v-if="remindersOn" class="btn ghost small" type="button" :disabled="busy" @click="testReminder">
+        Probar un aviso
+      </button>
     </section>
 
     <section class="section" aria-labelledby="s-accounts">
@@ -340,5 +442,35 @@ async function wipe() {
 .gap svg {
   flex: none;
   color: var(--warn);
+}
+.status {
+  align-items: flex-start;
+}
+.status > svg:first-child {
+  margin-top: 2px;
+}
+.remind {
+  display: grid;
+  gap: 4px;
+  margin-top: 6px;
+}
+.remind-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 48px;
+  cursor: pointer;
+}
+.remind-when {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.remind-days {
+  width: auto;
+  min-height: 40px;
+  padding: 6px 8px;
 }
 </style>

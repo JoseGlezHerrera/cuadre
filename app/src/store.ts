@@ -7,6 +7,7 @@ import { parseWithProfile, type MappingSuggestion } from "./core/import/generic"
 import { analyzeFile } from "./core/import/index";
 import type { BalanceBreak } from "./core/import/statement";
 import type { ImportParse, Table } from "./core/import/types";
+import { recordImport, setReminder } from "./core/reminders";
 import { monthsAvailable } from "./core/reports";
 import { emptyData, type AppData, type ImportProfile } from "./core/types";
 import { loadData, saveData, shareTextFile, wipeData, type LoadStatus } from "./storage";
@@ -122,7 +123,10 @@ function commitImport(parsed: ImportParse, fileName: string, profile: ImportProf
     let base = demoRemoved ? ops.removeDemo(d) : d;
     if (profile) base = ops.saveProfile(base, profile);
     const before = new Set(base.transactions.map((t) => t.id));
-    const out = ops.importParsed(base, parsed);
+    const imported = ops.importParsed(base, parsed);
+    // Cuentas del archivo: importadas hoy (aunque no trajeran nada nuevo), así su recordatorio vuelve a contar
+    const inFile = new Set(parsed.rows.map((r) => r.account));
+    const out = { ...imported, data: inFile.size ? recordImport(imported.data, inFile, new Date()) : imported.data };
     // Conceptos desconocidos: solo los de movimientos nuevos que no han resultado ser traspasos entre tus cuentas
     const kindById = new Map(out.data.transactions.map((t) => [t.id, t.kind]));
     const fresh = parsed.rows.filter((r) => !before.has(r.id));
@@ -155,7 +159,7 @@ function commitImport(parsed: ImportParse, fileName: string, profile: ImportProf
       from: dates[0] ?? null,
       to: dates[dates.length - 1] ?? null,
     };
-    const changed = out.inserted > 0 || demoRemoved || !!profile || out.ownIbansAdded.length > 0;
+    const changed = out.inserted > 0 || demoRemoved || !!profile || out.ownIbansAdded.length > 0 || inFile.size > 0;
     return { next: changed ? out.data : null, result: report };
   });
 }
@@ -231,6 +235,11 @@ export const store = {
 
   removeRule(pattern: string, category: string) {
     return commit((d) => ops.reclassifyAll(ops.removeRule(d, pattern, category)), "Regla borrada");
+  },
+
+  /** Recordatorio de una cuenta (el permiso de notificaciones se pide antes, desde la pantalla). */
+  setReminder(account: string, remind: boolean, days: number) {
+    return commit((d) => setReminder(d, account, remind, days));
   },
 
   setSellFee(fee: string) {

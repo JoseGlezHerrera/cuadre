@@ -30,7 +30,7 @@ vi.mock("@capacitor/filesystem", () => ({
 
 const withPrice = (n: number) => ({
   ...emptyData(),
-  settings: { ownIbans: [`ES${n}`], ownNames: [], reviewedAccounts: true, sellFee: "1", importProfiles: [] },
+  settings: { ownIbans: [`ES${n}`], ownNames: [], reviewedAccounts: true, sellFee: "1", importProfiles: [], accountPrefs: [] },
 });
 
 describe("storage A/B", () => {

@@ -102,6 +102,40 @@ def main() -> None:
         "      de Capacitor sirve la app desde https://localhost y algunos WebView fallan sin él.\n"
         "    -->\n",
     )
+    # Recordatorios para importar (@capacitor/local-notifications): avisos locales que no necesitan ser
+    # exactos al minuto. Fuera la alarma exacta (permiso especial que Play restringe) y el WAKE_LOCK, que el
+    # plugin declara pero no usa. Se quedan POST_NOTIFICATIONS (se pide al activar un aviso) y
+    # RECEIVE_BOOT_COMPLETED (para reprogramar los avisos al reiniciar el móvil).
+    patch(
+        manifest,
+        '    <uses-permission android:name="android.permission.INTERNET" />\n',
+        '    <uses-permission android:name="android.permission.INTERNET" />\n'
+        "    <!-- Recordatorios: avisos locales sin alarmas exactas; el plugin declara permisos que no hacen falta -->\n"
+        '    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" tools:node="remove" />\n'
+        '    <uses-permission android:name="android.permission.WAKE_LOCK" tools:node="remove" />\n',
+    )
+    # Icono de la barra de estado para los avisos: el símbolo de la app (las cuatro barras) en un solo color
+    (MAIN / "res" / "drawable" / "ic_stat_cuadre.xml").write_text(
+        '<?xml version="1.0" encoding="utf-8"?>\n'
+        "<!-- Icono de notificación: el símbolo de Cuadre en un solo color (lo tiñe el sistema). Generado por harden_android.py -->\n"
+        '<vector xmlns:android="http://schemas.android.com/apk/res/android"\n'
+        '    android:width="24dp"\n    android:height="24dp"\n'
+        '    android:viewportWidth="24"\n    android:viewportHeight="24">\n'
+        "    <path\n"
+        '        android:pathData="M5,18V12M10,18V8M15,18V10M20,18V5"\n'
+        '        android:strokeWidth="2.6"\n'
+        '        android:strokeColor="#FFFFFFFF"\n'
+        '        android:strokeLineCap="round" />\n'
+        "</vector>\n"
+    )
+    # Una sola versión de Kotlin para todos los plugins (Capacitor 8 usa 2.2.20; cada plugin trae la suya por defecto)
+    variables = ANDROID / "variables.gradle"
+    v = variables.read_text()
+    if "kotlin_version" not in v:
+        v = v.rstrip()
+        if not v.endswith("}"):
+            raise SystemExit(f"No encuentro el cierre de ext en {variables}")
+        variables.write_text(v[:-1].rstrip("\n") + "\n    kotlin_version = '2.2.20'\n}\n")
 
     (MAIN / "res" / "xml" / "file_paths.xml").write_text(
         '<?xml version="1.0" encoding="utf-8"?>\n'

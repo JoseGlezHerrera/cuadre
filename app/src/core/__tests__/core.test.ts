@@ -22,7 +22,7 @@ import { emptyData, type AppData, type RawTx } from "../types";
 
 const FIXTURE = readFileSync(join(__dirname, "fixtures", "sample.csv"), "utf8");
 const HEADER = FIXTURE.split("\n")[0];
-const OWN = { ownIbans: ["ES0000000000000000000001"], ownNames: [], reviewedAccounts: true, sellFee: "1", importProfiles: [] };
+const OWN = { ownIbans: ["ES0000000000000000000001"], ownNames: [], reviewedAccounts: true, sellFee: "1", importProfiles: [], accountPrefs: [] };
 
 function loaded(): AppData {
   const { rows } = parseTrCsv(FIXTURE);
