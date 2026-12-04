@@ -144,7 +144,7 @@ npm run dev              # http://localhost:5173 (en web, los datos van a Indexe
 npm test                 # 304 pruebas unitarias (importadores, Excel, FIFO, Renta, copias, fuzz, rendimiento)
 npm run typecheck        # vue-tsc, también las pruebas y los scripts
 npm run build:site       # build de la app + web completa en ../site-dist
-npx playwright install chromium   # solo la primera vez
+npx playwright install chromium   # la primera vez y cada vez que suba Playwright
 npm run test:e2e         # 98 pruebas E2E en móvil (Pixel 7) y escritorio, sobre el build real
 ```
 
@@ -210,7 +210,7 @@ Lo que falta para publicar está en [STORE.md](STORE.md).
 - **Lectores de Excel propios** en vez de SheetJS (ver arriba): sin dependencias, solo valores y cargados bajo demanda.
 - **Web estática sin JavaScript**: la portada es HTML y CSS; la app web vive aparte, en `/app/`, con su propia CSP.
 - **`overrides.tar: ^8.1.0`**: `@capacitor/cli` 8.6.3 (y también la 9.0.0) trae `tar@7`, con 20 avisos de seguridad sobre extracción de enlaces simbólicos. La CLI solo lo usa para descomprimir sus propias plantillas; se ha comprobado con tar 8 que `cap sync` y la extracción de la plantilla Android funcionan. Quítalo cuando Capacitor actualice la dependencia.
-- **`overrides.playwright-core: 1.63.0`**: evita una segunda copia de Playwright que arrastra `@axe-core/playwright`.
+- **`@playwright/test` con versión exacta y `overrides.playwright-core: "$@playwright/test"`**: `@axe-core/playwright` pide `playwright-core` por su cuenta y npm podía instalar una segunda copia. El override la ata a la versión del runner, así que cuando Dependabot sube `@playwright/test`, el núcleo sube con él (con la versión escrita a mano, el núcleo se quedaba atrás y las pruebas E2E se caían).
 - **Capacitor 8**: Capacitor 9 ya está publicado (AGP 9, R8 por defecto en release, cambios en SystemBars). La migración (`npx cap migrate`) necesita compilar y probar en un dispositivo; Capacitor 8 sigue soportado.
 - **R8 (minify) desactivado** en release: la app es casi toda web y así se evita romper código nativo por reglas de ofuscación sin probar. Se puede revisar junto con la migración a Capacitor 9, que lo activa por defecto.
 
