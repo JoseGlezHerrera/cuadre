@@ -59,3 +59,25 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+
+  limpiar:
+    name: Borrar despliegues anteriores
+    needs: deploy
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      deployments: write # marcar como inactivos y borrar los despliegues viejos de Pages
+    steps:
+      - name: Dejar solo el despliegue activo
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          gh api --paginate "repos/$REPO/deployments?environment=github-pages&per_page=100" --jq '.[].id' > ids.txt
+          activo=$(head -n 1 ids.txt)
+          tail -n +2 ids.txt | while read -r id; do
+            gh api -X POST "repos/$REPO/deployments/$id/statuses" -f state=inactive > /dev/null
+            gh api -X DELETE "repos/$REPO/deployments/$id"
+          done
+          echo "Queda solo el despliegue $activo"
