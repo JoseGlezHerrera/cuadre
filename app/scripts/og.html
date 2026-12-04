@@ -1,0 +1,172 @@
+<!doctype html>
+<!--
+  Imagen para previsualizar enlaces (site/img/og.png, 1200 × 630), con el mismo cuadre que la portada.
+  No se publica: la pinta store-screenshots.spec.ts («imagen de marca 1200x630»). Las cifras son las de
+  los datos de ejemplo (mayo de 2026), las mismas que comprueba e2e/site.spec.ts en la portada.
+-->
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      @font-face {
+        font-family: "Bricolage Grotesque";
+        src: url("../node_modules/@fontsource-variable/bricolage-grotesque/files/bricolage-grotesque-latin-standard-normal.woff2") format("woff2-variations");
+        font-weight: 200 800;
+        font-stretch: 75% 100%;
+      }
+      @font-face {
+        font-family: "Onest";
+        src: url("../node_modules/@fontsource-variable/onest/files/onest-latin-wght-normal.woff2") format("woff2-variations");
+        font-weight: 100 900;
+      }
+      html,
+      body {
+        margin: 0;
+        width: 1200px;
+        height: 630px;
+        overflow: hidden;
+        background: #f3f6f9;
+        color: #1b2430;
+        font-family: "Onest", sans-serif;
+      }
+      .art {
+        position: relative;
+        display: grid;
+        grid-template-columns: 1fr 430px;
+        column-gap: 72px;
+        height: 100%;
+        padding: 0 72px 0 84px;
+        box-sizing: border-box;
+      }
+      .words {
+        align-self: center;
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font: 800 34px/1 "Bricolage Grotesque";
+        font-stretch: 92%;
+        letter-spacing: -0.02em;
+      }
+      .brand svg {
+        width: 38px;
+        height: 38px;
+      }
+      h1 {
+        margin: 44px 0 0;
+        font: 800 128px/0.86 "Bricolage Grotesque";
+        font-stretch: 76%;
+        letter-spacing: -0.006em;
+        text-indent: -0.32em;
+      }
+      h1 span {
+        display: block;
+      }
+      h1 span + span {
+        text-indent: 0;
+      }
+      .claim {
+        margin: 34px 0 0;
+        font-size: 29px;
+        line-height: 1.3;
+        color: #536171;
+      }
+      .paper {
+        align-self: start;
+        margin-top: 64px;
+        border: 1px solid #d9e1e8;
+        border-radius: 26px;
+        overflow: hidden;
+        background: #fff;
+        box-shadow: 0 2px 4px rgb(9 20 33 / 0.06), 0 40px 80px -36px rgb(9 20 33 / 0.4);
+      }
+      .head {
+        padding: 30px 32px 10px;
+        font: 760 30px/1.1 "Bricolage Grotesque";
+        font-stretch: 84%;
+      }
+      .line {
+        display: flex;
+        justify-content: space-between;
+        padding: 8px 32px;
+        font-size: 23px;
+      }
+      .line b {
+        font: 560 25px/1.3 "Bricolage Grotesque";
+        font-stretch: 88%;
+        font-variant-numeric: tabular-nums;
+      }
+      .last {
+        margin: 0 32px;
+        padding: 8px 0 18px;
+        border-bottom: 2px solid #1b2430;
+      }
+      .total {
+        padding: 24px 32px 40px;
+        background: #0b4f8a;
+        color: #fff;
+      }
+      .total p {
+        margin: 0;
+        font-size: 24px;
+        color: #cfe0f2;
+      }
+      .fig {
+        position: relative;
+        display: inline-flex;
+        align-items: baseline;
+        margin-top: 8px;
+        padding-bottom: 20px;
+        font: 800 120px/0.9 "Bricolage Grotesque";
+        font-stretch: 75%;
+      }
+      .fig .dec {
+        align-self: flex-start;
+        margin-top: 0.12em;
+        font-size: 48px;
+      }
+      .fig .cur {
+        margin-left: 10px;
+        font-size: 48px;
+        font-weight: 700;
+      }
+      .fig::after {
+        content: "";
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        height: 11px;
+        border-top: 4px solid #ffc928;
+        border-bottom: 4px solid #ffc928;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="art">
+      <div class="words">
+        <div class="brand">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="2.6" stroke-linecap="round" aria-hidden="true">
+            <path d="M5 18V12M10 18V8M15 18V10" stroke="#0B4F8A" />
+            <path d="M20 18V5" stroke="#FFC928" />
+          </svg>
+          Cuadre
+        </div>
+        <h1><span>¿Te cuadran</span><span>las cuentas?</span></h1>
+        <p class="claim">Tus bancos, tu cartera y tu Renta.<br />Sin servidores: nada sale de tu móvil.</p>
+      </div>
+      <div class="paper">
+        <div class="head">Mayo de 2026</div>
+        <div class="line"><span>Ingresos</span><b>+1854,03</b></div>
+        <div class="line"><span>Hogar y suministros</span><b>−717,56</b></div>
+        <div class="line"><span>Supermercado</span><b>−467,71</b></div>
+        <div class="line last"><span>Otros gastos</span><b>−396,35</b></div>
+        <div class="total">
+          <p>Te ha sobrado</p>
+          <div class="fig"><span>+272</span><span class="dec">,41</span><span class="cur">€</span></div>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>

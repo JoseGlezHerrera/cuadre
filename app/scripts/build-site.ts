@@ -76,7 +76,8 @@ const head = (title: string, path: string, description: string) => `<!doctype ht
     <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta name="referrer" content="strict-origin-when-cross-origin" />
     <meta name="color-scheme" content="light dark" />
-    <meta name="theme-color" content="#0B4F8A" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#F3F6F9" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0D1621" />
     <title>${esc(title)}</title>
     <meta name="description" content="${esc(description)}" />
     ${path ? `<link rel="canonical" href="${SITE_URL}/${path}" />` : '<meta name="robots" content="noindex" />'}
@@ -125,7 +126,8 @@ cpSync(join(ROOT, "site", "site.css"), join(OUT, "site.css"));
 cpSync(join(ROOT, "site", "img"), join(OUT, "img"), { recursive: true });
 cpSync(join(APP, "public", "favicon.svg"), join(OUT, "favicon.svg"));
 const fonts = join(APP, "node_modules", "@fontsource-variable");
-cpSync(join(fonts, "bricolage-grotesque", "files", "bricolage-grotesque-latin-wght-normal.woff2"), join(OUT, "fonts", "bricolage-grotesque.woff2"));
+// La web usa también el eje de anchura (titulares y cifras estrechos): el archivo con todos los ejes
+cpSync(join(fonts, "bricolage-grotesque", "files", "bricolage-grotesque-latin-standard-normal.woff2"), join(OUT, "fonts", "bricolage-grotesque.woff2"));
 cpSync(join(fonts, "onest", "files", "onest-latin-wght-normal.woff2"), join(OUT, "fonts", "onest.woff2"));
 // SIL OFL 1.1: la licencia acompaña a las fuentes
 cpSync(join(fonts, "bricolage-grotesque", "LICENSE"), join(OUT, "fonts", "OFL-bricolage-grotesque.txt"));
@@ -149,8 +151,9 @@ for (const file of files.filter((f) => f.endsWith(".html") && !f.startsWith(join
   const html = readFileSync(file, "utf8");
   if (html.includes("{{")) problems.push(`${relative(OUT, file)}: queda un {{marcador}} sin rellenar`);
   for (const [, attr, value] of html.matchAll(/\s(href|src|srcset)="([^"]+)"/g)) {
-    for (const ref of attr === "srcset" ? value.split(",").map((s) => s.trim().split(/\s+/)[0]) : [value]) {
-      if (/^(mailto:|#)/.test(ref)) continue;
+    for (const raw of attr === "srcset" ? value.split(",").map((s) => s.trim().split(/\s+/)[0]) : [value]) {
+      if (/^(mailto:|#)/.test(raw)) continue;
+      const ref = raw.replace(/#.*$/, "") || "./"; // «./#bancos»: lo que cuenta es la página
       let local = ref;
       if (ref.startsWith(SITE_URL)) local = ref.slice(SITE_URL.length).replace(/^\//, "") || "./";
       else if (ref.startsWith(BASE_PATH)) local = ref.slice(BASE_PATH.length) || "./";
