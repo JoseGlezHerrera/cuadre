@@ -1,51 +1,137 @@
-# Cuadre
+<p align="center">
+  <a href="https://joseglezherrera.github.io/cuadre/">
+    <img src="site/img/og.png" width="100%" alt="Cuadre: ¿te cuadran las cuentas? Un extracto de mayo de 2026 que termina en «Te ha sobrado +272,41 €» con doble raya." />
+  </a>
+</p>
 
-[![CI](https://github.com/JoseGlezHerrera/cuadre/actions/workflows/ci.yml/badge.svg)](https://github.com/JoseGlezHerrera/cuadre/actions/workflows/ci.yml)
-[![Pages](https://github.com/JoseGlezHerrera/cuadre/actions/workflows/pages.yml/badge.svg)](https://joseglezherrera.github.io/cuadre/)
+<p align="center">
+  <a href="https://joseglezherrera.github.io/cuadre/"><b>Web</b></a>
+  &nbsp;·&nbsp;
+  <a href="https://joseglezherrera.github.io/cuadre/app/"><b>Probar en el navegador</b></a>
+  &nbsp;·&nbsp;
+  <a href="PRIVACY.md">Privacidad</a>
+  &nbsp;·&nbsp;
+  <a href="SECURITY.md">Seguridad</a>
+</p>
 
-App de finanzas personales que lee tus movimientos (**Trade Republic**, **CaixaBank / imagin**, **Revolut**, **N26**, la **Norma 43** de cualquier banco español o el CSV o Excel de **cualquier banco**) y te dice cuánto te ha sobrado cada mes, cuánto ganarías si vendes hoy y cuánto pagarás en la Renta.
+<p align="center">
+  <a href="https://github.com/JoseGlezHerrera/cuadre/actions/workflows/ci.yml"><img src="https://github.com/JoseGlezHerrera/cuadre/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+  <a href="https://github.com/JoseGlezHerrera/cuadre/actions/workflows/codeql.yml"><img src="https://github.com/JoseGlezHerrera/cuadre/actions/workflows/codeql.yml/badge.svg" alt="CodeQL" /></a>
+  <a href="https://joseglezherrera.github.io/cuadre/"><img src="https://github.com/JoseGlezHerrera/cuadre/actions/workflows/pages.yml/badge.svg" alt="Pages" /></a>
+</p>
 
-Funciona **sin servidor y sin conexión**: los archivos se procesan en el propio dispositivo y los datos no salen de él.
+**Cuadre** es una app de finanzas personales que lee lo que ya descargas de tu banco y te dice cuánto te ha sobrado este mes, cuánto te quedaría si vendes hoy y cuánto pagarás en la Renta.
 
-- Web y app en el navegador: <https://joseglezherrera.github.io/cuadre/> (con datos de ejemplo, sin instalar nada)
-- Android: pronto en Google Play ([STORE.md](STORE.md))
-- Privacidad: [PRIVACY.md](PRIVACY.md), también dentro de la app (Ajustes) y en la web
+**No tiene servidor.** Los archivos se leen en tu móvil (o en tu navegador) y los datos no salen de ahí: sin cuentas, sin analítica, sin SDK de terceros. App Android (pronto en Google Play) y la misma app en la web, con datos de ejemplo para probarla sin instalar nada.
 
-> App independiente, sin relación con Trade Republic Bank GmbH, CaixaBank, S.A. ni ningún otro banco. Cálculos orientativos; no es asesoramiento financiero ni fiscal.
+<p align="center">
+  <picture><source media="(prefers-color-scheme: dark)" srcset="site/img/resumen-oscuro.webp" /><img src="site/img/resumen-claro.webp" width="23%" alt="Resumen del mes: te ha sobrado 272,41 euros." /></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="site/img/movimientos-oscuro.webp" /><img src="site/img/movimientos-claro.webp" width="23%" alt="Movimientos agrupados por día, con buscador y filtros." /></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="site/img/si-vendo-oscuro.webp" /><img src="site/img/si-vendo-claro.webp" width="23%" alt="¿Y si vendo?: entrarían 958,79 euros, 47,62 de beneficio después de impuestos." /></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="site/img/renta-oscuro.webp" /><img src="site/img/renta-claro.webp" width="23%" alt="Renta: 9,62 euros a pagar por el ahorro." /></picture>
+</p>
 
-## Qué hace
+> App independiente, sin relación con Trade Republic Bank GmbH, CaixaBank, S.A., Revolut, N26 ni ningún otro banco. Cálculos orientativos: no es asesoramiento financiero ni fiscal.
 
-- **Varios bancos**: Trade Republic (CSV), CaixaBank o imagin (Excel o CSV), Revolut y N26 (CSV) y la Norma 43 (cuaderno 43 de la AEB) de cualquier banco español se reconocen solos; para cualquier otro banco, la primera vez dices qué columna es qué y el formato se recuerda. En Android, «Compartir → Cuadre» desde la app del banco importa el archivo sin buscarlo en Descargas.
-- **Estado de cada cuenta** (Ajustes): hasta qué día está al día y, si el banco da el saldo tras cada movimiento (CaixaBank, Revolut, Norma 43 o un formato con columna de saldo), si falta un tramo entre dos importaciones. Sin saldo no se afirma nada: solo la fecha.
-- **Recordatorios para importar** (Android): por cuenta, «Hace 30 días que no importas CaixaBank» cuando pasan los días que elijas (7 a 90) sin importarla, y cada tantos días más mientras no lo hagas. Son notificaciones locales del propio móvil, sin servidor: el permiso se pide al activar el primero y el aviso solo dice el nombre del banco, nunca importes ni saldos.
-- **Resumen del mes**: lo que te ha sobrado (o faltado), ingresos frente a gastos, invertido, saldo, los últimos 6 meses y avisos útiles («Restauración: un 77 % más que tu media»).
-- **Movimientos**: buscador, filtros, totales por día, categorías automáticas (MCC y palabras clave) que puedes corregir y convertir en reglas, y «deshacer».
-- **Cuentas propias**: los traspasos entre tus cuentas no cuentan como gasto ni como ingreso. El IBAN de un extracto de CaixaBank se marca solo como tuyo, y si un lado de un traspaso ya es interno, su otro lado en otra cuenta tuya (mismo importe, ±4 días) también.
-- **Cartera**: lotes FIFO, coste con comisiones, ganancia latente y realizada, reparto y rentabilidad anual (XIRR, solo con un año de historia o más).
-- **¿Y si vendo?**: lo que entraría en tu cuenta y el beneficio neto, descontando la comisión del bróker y el **IRPF del ahorro** (tramos 19–30 % sobre lo ya realizado en el año, compensación del 25 %). También calcula el precio para no perder y el necesario para ganar X € netos, y avisa de la regla de los 2 meses.
-- **Renta (España)**: intereses, dividendos y ganancias o pérdidas por FIFO, con la **cuota estimada**, el tipo marginal y dónde empieza el siguiente tramo.
-- **Copias de seguridad** en JSON validadas campo a campo, restauración y borrado total. Si los datos guardados se corrompen, la app lo detecta y no los sobrescribe.
+## Lo que te contesta
 
-## Estructura
+| | |
+|---|---|
+| **¿Cuánto me ha sobrado este mes?** | Ingresos frente a gastos, con lo invertido aparte y sin contar como gasto los traspasos entre tus cuentas. Los últimos 6 meses, avisos de lo que se sale de tu media («Restauración: un 77 % más que tu media») y los cargos que se repiten cada mes. |
+| **¿En qué se me va el dinero?** | Categorías automáticas (código MCC del comercio y palabras clave) que puedes corregir y convertir en reglas. Buscador, filtros, totales por día y «deshacer». |
+| **¿Y si vendo hoy?** | Lo que entraría en tu cuenta y el beneficio neto, con la comisión del bróker, el coste por **FIFO** y el **IRPF del ahorro** (tramos del 19 al 30 % sobre lo ya realizado en el año). El precio para no perder, el necesario para ganar X € netos y aviso de la regla de los 2 meses. |
+| **¿Cuánto pagaré en la Renta?** | Intereses, dividendos y ganancias o pérdidas por FIFO, con la **cuota estimada**, el tipo marginal y dónde empieza el siguiente tramo. |
+| **¿Cómo va mi cartera?** | Lotes FIFO, coste con comisiones, ganancia latente y realizada, reparto y rentabilidad anual (XIRR, con un año de historia o más). |
+| **¿Me falta algún extracto?** | Cada cuenta dice hasta qué día está al día y, si el banco da el saldo, si falta un tramo entre dos importaciones. En Android, **recordatorios** locales por cuenta («Hace 30 días que no importas CaixaBank») que nunca muestran importes ni saldos en la pantalla de bloqueo. |
+
+Y además: copias de seguridad en JSON validadas campo a campo, restauración y borrado total. Si los datos guardados se corrompen, la app lo detecta y no los sobrescribe.
+
+## Bancos y formatos
+
+Exportas los movimientos como siempre y Cuadre reconoce el formato **por su contenido**, no por la extensión. Sin conectar tu cuenta ni dar contraseñas.
+
+| Banco | Qué descargas | Qué hace Cuadre |
+|---|---|---|
+| **Trade Republic** | CSV de transacciones | Compras, ventas, dividendos e intereses con sus impuestos, y cada pago con tarjeta |
+| **CaixaBank e imagin** | Excel (`.xls`) o CSV de movimientos | Reconoce el IBAN del extracto y marca solos los traspasos entre tus cuentas |
+| **Revolut** | Extracto en CSV | Solo lo completado, comisión aparte, una cuenta por producto; lo que no es EUR se avisa |
+| **N26** | CSV de la web (formato nuevo y antiguo) | Cada Space como una cuenta; el IBAN de la otra parte detecta tus traspasos |
+| **Cualquier banco español** | Norma 43 (cuaderno 43 de la AEB) | Varias cuentas por archivo; comprueba saldo inicial + movimientos = saldo final |
+| **Cualquier otro** | CSV o Excel (`.xlsx`, `.xls`) | La primera vez dices qué columna es qué; el formato se recuerda |
+
+- **En Android**, «Compartir → Cuadre» desde la app del banco importa el archivo sin buscarlo en Descargas.
+- **Sin duplicados**: reimportar un periodo que se solapa no duplica nada, y si el mismo extracto llega en dos formatos (el Excel y la Norma 43 de CaixaBank) se reconoce por cuenta, día e importe.
+- OFX, CAMT.053, `.ods`, PDF y Excel con contraseña se reconocen y la app explica qué exportar en su lugar.
+
+## Cómo está hecho
+
+Vue 3 + TypeScript + Vite, empaquetada para Android con Capacitor 8 (API 36). Importes con `big.js` (decimales exactos). Sin backend: todo el núcleo es TypeScript puro y probado.
+
+Todo archivo entra por el mismo sitio (`src/core/import/index.ts`), lo elijas con «Importar» o llegue por «Compartir», y acaba en un **modelo canónico** con el que trabajan todas las pantallas:
+
+```mermaid
+flowchart LR
+  F["Archivo del banco"] --> Q{"¿Qué es?<br/>(por su contenido)"}
+  Q -->|Norma 43| N43["n43.ts"]
+  Q -->|Excel| XL["xls.ts · xlsx.ts<br/>lectores propios"]
+  Q -->|Texto| CSV["csv.ts<br/>UTF-8, UTF-16, Windows-1252"]
+  XL --> T["Tabla"]
+  CSV --> T
+  T --> P{"¿Formato conocido?"}
+  P -->|Perfil guardado| M["Mapeo recordado"]
+  P -->|Banco conocido| K["Presets<br/>TR · CaixaBank · Revolut · N26"]
+  P -->|Desconocido| G["Mapeo de columnas<br/>con vista previa"]
+  N43 --> C[("Modelo canónico")]
+  M --> C
+  K --> C
+  G --> C
+  C --> D["Sin duplicados<br/>id estable + cuenta, día e importe"]
+  D --> V["Resumen · Movimientos · Cartera · Renta · Tus cuentas"]
+```
+
+- **Modelo canónico** (`src/core/types.ts`): cada movimiento tiene cuenta, origen y una operación normalizada (`card`, `transfer_in`, `direct_debit`, `interest`, `withholding`, `buy`, `sell`...), venga del banco que venga. Las copias de la versión anterior (solo Trade Republic) se migran al cargarlas.
+- **Norma 43** (`n43.ts`): posiciones del cuaderno 43 de AEB/CECA/UNACC (junio de 2012). Reconstruye el IBAN con sus dígitos de control, deduce la operación del concepto común y comprueba los totales del registro 33; si no cuadra, importa pero avisa y no da saldos.
+- **Excel sin dependencias**: el lector de `.xls` (CFB/BIFF) y el de `.xlsx` (`zip.ts`, `xml.ts`, `xlsx.ts`) son propios y se cargan solo al abrir un Excel. Leen valores, nunca evalúan fórmulas. El de `.xlsx` usa el `DecompressionStream` del navegador, corta las bombas ZIP mientras descomprime, comprueba el CRC, rechaza ZIP cifrados y ZIP64 y no admite `<!DOCTYPE>`. No usa SheetJS: el paquete de npm lleva años sin actualizarse y tiene vulnerabilidades conocidas.
+- **Añadir un banco** que exporta una tabla (BBVA, Santander, ING...): un `Preset` como `caixabank.ts` (detectar la cabecera → filas canónicas), con un fixture **inventado** y sus pruebas. Un estándar que no es una tabla (OFX, CAMT.053) sería un `DocumentImporter` en `DOCUMENTS`.
+
+<details>
+<summary><b>Estructura del repositorio</b></summary>
 
 ```
 app/                  Vue 3 + TypeScript + Vite · Capacitor 8 (Android, target API 36)
-  src/core/           lógica pura y probada: categorías, FIFO, XIRR, Renta, simulador, informes, demo
-  src/core/import/    importadores: registro, Trade Republic, CaixaBank, mapeo genérico, lector .xls propio
-  src/native/         puente con el código nativo («Compartir → Cuadre»)
+  src/core/           lógica pura y probada: categorías, FIFO, XIRR, Renta, simulador, informes,
+                      estado de las cuentas, recordatorios, datos de ejemplo
+  src/core/import/    importadores: registro, Trade Republic, CaixaBank, Revolut, N26, Norma 43,
+                      mapeo genérico; lectores de CSV, .xls y .xlsx (ZIP y XML propios)
+  src/native/         puente con Android: «Compartir → Cuadre» y recordatorios locales
   native/android/     código nativo propio (plugin ShareIntent); harden_android.py lo copia a android/
   src/storage.ts      guardado local con escritura A/B (un corte a mitad no corrompe nada)
   src/store.ts        estado: mutaciones en serie, deshacer, detección de datos dañados
   src/views/          Resumen, Movimientos, Cartera, Renta, Ajustes
   src/styles/         tokens de diseño (paleta canaria), fuentes empaquetadas (OFL)
   e2e/                Playwright: flujos, accesibilidad (axe), modo adversario, detector de desbordes, web
-  scripts/            build-site.ts, store-screenshots.spec.ts, harden_android.py, make_icons.py,
-                      make_web_images.py, make_import_fixtures.py, smoke-android.sh
+  scripts/            build-site.ts, store-screenshots.spec.ts, og.html, harden_android.py,
+                      make_icons.py, make_web_images.py, make_import_fixtures.py, smoke-android.sh
   android/            proyecto nativo (generado por Capacitor y endurecido)
 site/                 portada de GitHub Pages (HTML y CSS estáticos, sin JavaScript)
 store/                icono, gráfico destacado y capturas de Play; CSV de ejemplo para revisores
 .github/              CI, Pages, Release, CodeQL y Dependabot
 ```
+
+</details>
+
+## Privacidad y seguridad
+
+- **Sin red**: no hay servidor, analítica ni SDK de terceros. CSP con `connect-src 'self'`, `object-src 'none'`, `base-uri 'none'`, `form-action 'none'` y `frame-src 'none'`. En la web publicada, además, `script-src 'self'` sin excepciones; en Android se mantiene `'unsafe-inline'` porque Capacitor puede inyectar su puente como script en línea. Las pruebas E2E fallan si la app o la web hacen cualquier petición externa.
+- **La portada no tiene ni una línea de JavaScript**: su CSP no permite scripts ni conexiones, y una prueba lo comprueba.
+- **Almacenamiento privado** (`Directory.Data`) con escritura A/B y número de secuencia. Si una copia interna está dañada se carga la anterior y se avisa; si no se puede leer ninguna, la app bloquea las escrituras y ofrece restaurar o empezar de cero (nunca sobrescribe en silencio).
+- **Sin copias automáticas**: `allowBackup=false` y `dataExtractionRules` excluyen todo de la nube y de la transferencia entre móviles.
+- **Recordatorios sin alarmas exactas**: se quitan del manifiesto `SCHEDULE_EXACT_ALARM` y `WAKE_LOCK`, que declara el plugin de notificaciones y no hacen falta; quedan `POST_NOTIFICATIONS` (pedido en contexto, al activar un aviso) y `RECEIVE_BOOT_COMPLETED` (el plugin reprograma los avisos al reiniciar el móvil; además, la app los recalcula cada vez que se abre). Canal y aviso con visibilidad privada en la pantalla de bloqueo.
+- **Entrada no fiable**: CSV, Excel, archivos compartidos y copias validados campo a campo, con límites de tamaño y sin caracteres de control ni bidi. Los lectores de Excel comprueban cada desplazamiento, detectan cadenas de sectores en bucle y acotan la memoria; se prueban con cientos de archivos corrompidos al azar. Los importes con separadores incoherentes se rechazan con su motivo en vez de leerse mal. Probado contra XSS, contaminación de prototipos, archivos hostiles, valores extremos, fallos de almacenamiento y carreras.
+- **Sin `v-html`**: la política de privacidad se pinta con un parser propio que solo admite enlaces `https:` y `mailto:`.
+- **Clickjacking**: la app se niega a pintarse dentro de un iframe (GitHub Pages no permite enviar `X-Frame-Options`).
+- WebView sin depuración remota en release, `usesCleartextTraffic=false` y `FileProvider` limitado a la caché (la copia exportada se borra a los 60 s). El plugin «Compartir» solo acepta `content://` de otra app, como mucho 10 MB, y no pide permisos de almacenamiento.
+- `npm audit`: 0 vulnerabilidades (también en desarrollo). Para informar de un fallo: [SECURITY.md](SECURITY.md).
 
 ## Desarrollo
 
@@ -55,30 +141,19 @@ Requisitos: Node ≥ 22.18 (ejecuta TypeScript directamente) y, para Android, An
 cd app
 npm ci --ignore-scripts
 npm run dev              # http://localhost:5173 (en web, los datos van a IndexedDB)
-npm test                 # 304 pruebas unitarias (importadores, .xls, FIFO, Renta, copias, fuzz, rendimiento)
+npm test                 # 304 pruebas unitarias (importadores, Excel, FIFO, Renta, copias, fuzz, rendimiento)
 npm run typecheck        # vue-tsc, también las pruebas y los scripts
 npm run build:site       # build de la app + web completa en ../site-dist
 npx playwright install chromium   # solo la primera vez
-npm run test:e2e         # 96 pruebas E2E en móvil (Pixel 7) y escritorio, sobre el build real
-npm run store:screenshots && python3 scripts/make_web_images.py   # capturas de Play y de la web
+npm run test:e2e         # 98 pruebas E2E en móvil (Pixel 7) y escritorio, sobre el build real
 ```
 
-## Importar de varios bancos
+Capturas e imágenes, siempre con los datos de ejemplo:
 
-Todo el núcleo (Resumen, Movimientos, Cartera, Renta, simulador) trabaja con un **modelo canónico** (`src/core/types.ts`): cada movimiento tiene su cuenta, su origen y una operación normalizada (`card`, `transfer_in`, `direct_debit`, `interest`, `withholding`, `buy`, `sell`...), venga del banco que venga. Las copias de la versión anterior (solo Trade Republic) se migran al cargarlas.
-
-Un archivo entra siempre por el mismo sitio (`src/core/import/index.ts`), lo elijas con «Importar» o llegue por «Compartir»:
-
-1. **Qué es, por su contenido** (no por la extensión): Norma 43, Excel (`.xlsx` y `.xls`, con lectores propios y sin dependencias), texto en UTF-8, UTF-16 o Windows-1252 con cualquier separador, o algo que no se puede leer (PDF, `.ods`, una web disfrazada de Excel, OFX, CAMT.053, un Excel con contraseña), con un mensaje que dice qué hacer.
-2. **Formatos que ya enseñaste a la app**: se reconocen por su cabecera y se usan tal cual.
-3. **Bancos conocidos** (`PRESETS`): Trade Republic, CaixaBank, Revolut (solo lo completado, comisión aparte, una cuenta por producto; lo que no es EUR no se importa y se avisa) y N26 (sus dos formatos de CSV; cada Space es una cuenta, y el IBAN de la otra parte marca solos los traspasos con tus cuentas), que se reconocen solos. La **Norma 43** (`n43.ts`, posiciones del cuaderno 43 de AEB/CECA/UNACC de junio de 2012) lee varias cuentas por fichero, reconstruye el IBAN con sus dígitos de control, deduce la operación del concepto común y comprueba que saldo inicial + movimientos = saldo final (y los totales del registro 33): si no cuadra, importa pero avisa y no da saldos.
-4. Si no, **mapeo de columnas** con una propuesta automática y vista previa; se guarda en el dispositivo, en las copias de seguridad, y se puede olvidar en Ajustes.
-
-Los lectores de Excel se cargan solo al abrir un Excel (no pesan en el arranque) y leen únicamente valores: de una fórmula, el resultado guardado; nunca se evalúa nada. El de `.xlsx` (`zip.ts`, `xml.ts`, `xlsx.ts`) usa el `DecompressionStream` del propio navegador; cuenta el tamaño descomprimido mientras descomprime (las bombas ZIP se cortan), comprueba el CRC, rechaza ZIP cifrados y ZIP64 y no admite `<!DOCTYPE>`, así que no hay entidades externas que expandir. No usa SheetJS: el paquete de npm lleva años sin actualizarse y tiene vulnerabilidades conocidas.
-
-Para añadir un banco que exporta una tabla (BBVA, Santander, ING, Revolut, N26...): un `Preset` como `caixabank.ts` (detectar la cabecera → filas canónicas), con un fixture **inventado** y sus pruebas. Para un estándar que no es una tabla (Norma 43, OFX, CAMT.053): un `DocumentImporter` en `DOCUMENTS`. Los extractos sin id por movimiento reciben uno estable a partir de su contenido, así reimportar un periodo que se solapa no duplica nada. Y si el mismo extracto llega en dos formatos (el Excel y la Norma 43 de CaixaBank), se reconoce por cuenta, día e importe, contando repeticiones.
-
-**Android**: el plugin `ShareIntent` (`native/android/ShareIntentPlugin.java`) hace que Cuadre aparezca en «Compartir» y en «Abrir con» para CSV, TSV y Excel (`.xls` y `.xlsx`). Solo acepta `content://` de otra app, como mucho 10 MB, y lo lee en un hilo aparte; no pide permisos de almacenamiento.
+```bash
+npm run store:screenshots && python3 scripts/make_web_images.py      # Play y web
+npx playwright test -c playwright.store.config.ts -g 1200x630        # solo la imagen para compartir enlaces
+```
 
 ## CI/CD (GitHub Actions)
 
@@ -102,7 +177,10 @@ npm run android:open     # Android Studio → Run para probar en tu móvil
 
 APK de prueba sin Android Studio: `cd app/android && ./gradlew assembleDebug` → `app/build/outputs/apk/debug/app-debug.apk`. CI también lo deja como artefacto (`cuadre-debug-apk`) en cada push.
 
-### Versión firmada para Google Play
+Si regeneras `android/` (`npx cap add android`), vuelve a aplicar `python3 scripts/harden_android.py && python3 scripts/make_icons.py`.
+
+<details>
+<summary><b>Versión firmada para Google Play</b></summary>
 
 1. Crea la **clave de subida** una sola vez, fuera del repo, y guarda una copia en un sitio seguro:
    ```bash
@@ -122,22 +200,15 @@ APK de prueba sin Android Studio: `cd app/android && ./gradlew assembleDebug` �
 
 En local también funciona: crea `app/android/keystore.properties` (está en `.gitignore`) con `storeFile`, `storePassword`, `keyAlias` y `keyPassword`, y ejecuta `./gradlew bundleRelease`. Sin ese fichero, `bundleRelease` genera un AAB **sin firmar**; el workflow de release lo detecta y falla.
 
-Si regeneras `android/` (`npx cap add android`), vuelve a aplicar `python3 scripts/harden_android.py && python3 scripts/make_icons.py`.
+Lo que falta para publicar está en [STORE.md](STORE.md).
 
-## Seguridad y privacidad
-
-- **Sin red**: no hay servidor, analítica ni SDK de terceros. CSP con `connect-src 'self'`, `object-src 'none'`, `base-uri 'none'`, `form-action 'none'` y `frame-src 'none'`. En la web publicada, además, `script-src 'self'` sin excepciones; en Android se mantiene `'unsafe-inline'` porque Capacitor puede inyectar su puente como script en línea. Las pruebas E2E fallan si la app hace cualquier petición externa.
-- **Recordatorios sin alarmas exactas**: se quitan del manifiesto `SCHEDULE_EXACT_ALARM` y `WAKE_LOCK`, que declara el plugin de notificaciones y no hacen falta; quedan `POST_NOTIFICATIONS` (pedido en contexto) y `RECEIVE_BOOT_COMPLETED` (el plugin reprograma los avisos al reiniciar el móvil; además, la app los recalcula cada vez que se abre). Canal y aviso con visibilidad privada en la pantalla de bloqueo.
-- **Almacenamiento privado** (`Directory.Data`) con escritura A/B y número de secuencia. Si una copia interna está dañada se carga la anterior y se avisa; si no se puede leer ninguna, la app bloquea las escrituras y ofrece restaurar o empezar de cero (nunca sobrescribe en silencio).
-- **Sin copias automáticas**: `allowBackup=false` y `dataExtractionRules` excluyen todo de la nube y de la transferencia entre móviles.
-- **Entrada no fiable**: CSV, Excel, archivos compartidos y copias validados campo a campo, con límites de tamaño y sin caracteres de control ni bidi. El lector de Excel comprueba cada desplazamiento, detecta cadenas de sectores en bucle y acota la memoria; se prueba con 400 archivos corrompidos al azar. Los importes con separadores incoherentes se rechazan con su motivo en vez de leerse mal. Probado contra XSS, contaminación de prototipos, archivos hostiles, valores extremos, fallos de almacenamiento y carreras.
-- **Sin `v-html`**: la política de privacidad se pinta con un parser propio que solo admite enlaces `https:` y `mailto:`.
-- **Clickjacking**: la app se niega a pintarse dentro de un iframe (GitHub Pages no permite enviar `X-Frame-Options`).
-- WebView sin depuración remota en release, `usesCleartextTraffic=false` y `FileProvider` limitado a la caché (la copia exportada se borra a los 60 s).
-- `npm audit`: 0 vulnerabilidades (también en desarrollo). Ver [SECURITY.md](SECURITY.md) para informar de un fallo.
+</details>
 
 ## Decisiones técnicas
 
+- **Sin servidor, a propósito.** Conectar con el banco (PSD2) exigiría un backend y un contrato con un agregador, y los datos dejarían de estar solo en tu móvil. Importar el archivo que ya te da el banco cubre lo mismo sin ese coste.
+- **Lectores de Excel propios** en vez de SheetJS (ver arriba): sin dependencias, solo valores y cargados bajo demanda.
+- **Web estática sin JavaScript**: la portada es HTML y CSS; la app web vive aparte, en `/app/`, con su propia CSP.
 - **`overrides.tar: ^8.1.0`**: `@capacitor/cli` 8.6.3 (y también la 9.0.0) trae `tar@7`, con 20 avisos de seguridad sobre extracción de enlaces simbólicos. La CLI solo lo usa para descomprimir sus propias plantillas; se ha comprobado con tar 8 que `cap sync` y la extracción de la plantilla Android funcionan. Quítalo cuando Capacitor actualice la dependencia.
 - **`overrides.playwright-core: 1.63.0`**: evita una segunda copia de Playwright que arrastra `@axe-core/playwright`.
 - **Capacitor 8**: Capacitor 9 ya está publicado (AGP 9, R8 por defecto en release, cambios en SystemBars). La migración (`npx cap migrate`) necesita compilar y probar en un dispositivo; Capacitor 8 sigue soportado.
@@ -147,8 +218,12 @@ Si regeneras `android/` (`npx cap add android`), vuelve a aplicar `python3 scrip
 
 - Los exports no traen cotizaciones: el precio actual se introduce a mano.
 - Algunos tipos de movimiento no aparecían en los archivos de prueba. Si al importar ves «movimientos que la app aún no sabe interpretar», se cuentan como gasto o ingreso según su signo; para reconocerlos hay que añadirlos en `src/core/import/tr.ts` (códigos de Trade Republic) o `src/core/import/infer.ts` (conceptos de extractos bancarios).
-- Aún no se leen OFX, CAMT.053 ni `.ods`: se reconocen y se explica cómo exportar en otro formato. Para `.xlsx` hace falta un navegador del sistema (Android System WebView) de 2022 o posterior; si es más antiguo, la app lo dice.
-- La versión web no aparece en «Compartir» (haría falta un service worker); en la web se usa «Importar».
+- Aún no se leen OFX, CAMT.053 ni `.ods`. Para `.xlsx` hace falta un navegador del sistema (Android System WebView) de 2022 o posterior; si es más antiguo, la app lo dice.
+- La versión web no aparece en «Compartir» (haría falta un service worker) ni tiene recordatorios: en la web se usa «Importar».
 - La regla de los 2 meses es una aproximación: mismo ISIN y compras en los 2 meses anteriores o posteriores, sin contar los lotes vendidos.
 - IRPF para residentes en territorio común. No incluye pérdidas de años anteriores, la deducción por doble imposición de dividendos extranjeros ni la horquilla de precios del mercado.
 - **Versión web**: los datos se guardan en el navegador, en el origen `joseglezherrera.github.io`, que comparten todas las webs de Pages de esa cuenta. Para datos reales, usa la app Android o publica la web con un dominio propio.
+
+---
+
+<p align="center">Hecha en Canarias por <b>José Carlos González Herrera</b> · <a href="mailto:jose.gonzalezh@protonmail.com">jose.gonzalezh@protonmail.com</a></p>

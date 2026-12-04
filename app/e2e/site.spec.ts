@@ -9,6 +9,9 @@ import { extname, join, normalize, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
+import { loadDemo } from "../src/core/data";
+import { monthSummary } from "../src/core/reports";
+import { emptyData } from "../src/core/types";
 import { noHorizontalOverflow, watchErrors } from "./helpers";
 
 const SITE = resolve(fileURLToPath(import.meta.url), "..", "..", "..", "site-dist");
@@ -64,7 +67,7 @@ for (const scheme of ["light", "dark"] as const) {
 
 test("la portada lleva a la app, que arranca y funciona bajo /cuadre/app/", async ({ page }) => {
   await page.goto(base);
-  await page.getByRole("link", { name: "Abrir Cuadre en el navegador" }).click();
+  await page.getByRole("link", { name: "Probar en el navegador" }).click();
   await expect(page).toHaveURL(/\/cuadre\/app\/(#\/resumen)?$/);
   await page.getByTestId("load-demo").click();
   await expect(page.getByTestId("demo-banner")).toBeVisible();
@@ -85,6 +88,42 @@ test("app publicada: CSP estricta (sin scripts en línea) y todo funciona sin vi
   await page.getByTestId("simulate-XX0000000011").click();
   await expect(page.getByTestId("sell-result")).toBeVisible();
   expect(errors).toEqual([]);
+});
+
+/** «1850,00», «−717,56», «+272,41 €» → céntimos */
+const cents = (s: string) => {
+  const m = /([+−-]?)\s*(\d+),(\d{2})/.exec(s.replace(/\s/g, ""));
+  if (!m) throw new Error(`No es un importe: ${s}`);
+  return (m[1] === "−" || m[1] === "-" ? -1 : 1) * (Number(m[2]) * 100 + Number(m[3]));
+};
+
+test("el cuadre de la portada cuadra y sale de los datos de ejemplo de la app, no de la imaginación", async ({ page }) => {
+  await page.goto(base);
+  const slip = page.getByTestId("slip");
+  const amounts = (await slip.locator(".ledger dd").allInnerTexts()).map(cents);
+  const total = cents(await page.getByTestId("slip-total").locator(".total-figure").innerText());
+  expect(amounts.reduce((a, b) => a + b, 0)).toBe(total);
+
+  // Mayo de 2026 de «Probar con datos de ejemplo», con la fecha de las capturas de la tienda
+  const demo = monthSummary(loadDemo(emptyData(), new Date("2026-06-15T10:00:00Z")).transactions, "2026-05");
+  expect(total).toBe(Math.round(demo.saved * 100));
+  expect(amounts.filter((a) => a > 0).reduce((a, b) => a + b, 0)).toBe(Math.round(demo.income * 100));
+  const shown = Object.fromEntries(
+    await slip.locator(".ledger .line").evaluateAll((lines) =>
+      lines.map((l) => [l.querySelector("dt")!.firstChild!.textContent!.trim(), l.querySelector("dd")!.textContent!]),
+    ),
+  );
+  for (const c of demo.byCategory.slice(0, 3)) expect(cents(shown[c.category])).toBe(-Math.round(c.amount * 100));
+  const rest = demo.byCategory.slice(3).reduce((a, c) => a + Math.round(c.amount * 100), 0);
+  expect(cents(shown["Otras cuatro categorías"])).toBe(-rest);
+  expect(demo.byCategory).toHaveLength(7);
+  await expect(page.getByTestId("slip-total")).toContainText(`${demo.invested.toFixed(2).replace(".", ",")} €`);
+
+  // Y el balance de la privacidad da cero
+  for (const v of await page.getByTestId("zero").locator("dd").allInnerTexts()) expect(v).toBe("0");
+  await expect(page.getByTestId("zero").locator(".total-figure")).toHaveText("0bytes");
+  // «Scripts en esta página: 0» es verdad
+  expect(await page.locator("script").count()).toBe(0);
 });
 
 test("política alojada: completa, con la parte en inglés marcada y sin marcadores", async ({ page }) => {

@@ -6,7 +6,7 @@
  */
 import { mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -74,10 +74,7 @@ for (const scheme of ["light", "dark"] as const) {
  */
 const MARK = `<svg viewBox="0 0 24 24" fill="none" stroke-width="2.6" stroke-linecap="round" aria-hidden="true">
   <path d="M5 18V12M10 18V8M15 18V10" stroke="#fff"/><path d="M20 18V5" stroke="#FFC928"/></svg>`;
-for (const [name, w, h] of [
-  ["store/play-feature-1024x500.png", 1024, 500],
-  ["site/img/og.png", 1200, 630],
-] as const) {
+for (const [name, w, h] of [["store/play-feature-1024x500.png", 1024, 500]] as const) {
   test(`imagen de marca ${w}x${h}`, async ({ page }) => {
     await page.setViewportSize({ width: w, height: h });
     await page.goto("./");
@@ -100,3 +97,11 @@ for (const [name, w, h] of [
     await page.screenshot({ path: join(ROOT, name) });
   });
 }
+
+/** Imagen para previsualizar enlaces de la web: el mismo cuadre que la portada (scripts/og.html). */
+test("imagen de marca 1200x630", async ({ page }) => {
+  await page.setViewportSize({ width: 1200, height: 630 });
+  await page.goto(pathToFileURL(join(dirname(fileURLToPath(import.meta.url)), "og.html")).href);
+  await page.evaluate(() => document.fonts.ready);
+  await page.screenshot({ path: join(ROOT, "site", "img", "og.png") });
+});

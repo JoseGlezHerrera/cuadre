@@ -10,11 +10,12 @@
     />
     <meta name="referrer" content="strict-origin-when-cross-origin" />
     <meta name="color-scheme" content="light dark" />
-    <meta name="theme-color" content="#0B4F8A" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#F3F6F9" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0D1621" />
     <title>Cuadre: ¿te cuadran las cuentas?</title>
     <meta
       name="description"
-      content="Cuadre lee el CSV de Trade Republic y te dice cuánto te sobra cada mes, cuánto ganarías si vendes hoy y cuánto pagarás en la Renta. Sin servidores: tus datos no salen del móvil."
+      content="Cuadre lee lo que ya descargas de tu banco (Trade Republic, CaixaBank, Revolut, N26 o la Norma 43 de cualquier banco español) y te dice cuánto te ha sobrado, cuánto te quedaría si vendes y cuánto pagarás en la Renta. Sin servidores: tus datos no salen del móvil."
     />
     <link rel="canonical" href="{{SITE_URL}}/" />
     <meta property="og:type" content="website" />
@@ -22,12 +23,13 @@
     <meta property="og:title" content="Cuadre: ¿te cuadran las cuentas?" />
     <meta
       property="og:description"
-      content="Tus gastos, tu cartera y tu Renta a partir del CSV de Trade Republic. Sin servidores: tus datos no salen del móvil."
+      content="Tus bancos, tu cartera y tu Renta en una app que no tiene servidor: lo que descargas de tu banco no sale de tu móvil."
     />
     <meta property="og:url" content="{{SITE_URL}}/" />
     <meta property="og:image" content="{{SITE_URL}}/img/og.png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Cuadre: ¿te cuadran las cuentas? Un extracto de mayo que termina en «Te ha sobrado +272,41 €» con doble raya." />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" href="favicon.svg" type="image/svg+xml" />
     <link rel="preload" href="fonts/bricolage-grotesque.woff2" as="font" type="font/woff2" crossorigin />
@@ -37,119 +39,368 @@
     <a class="skip" href="#contenido">Saltar al contenido</a>
     <header class="top">
       <a class="brand" href="./" aria-label="Cuadre, inicio">
-        <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke-width="2.6" stroke-linecap="round" aria-hidden="true">
-          <path d="M5 18V12M10 18V8M15 18V10" stroke="currentColor" />
+        <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke-width="2.6" stroke-linecap="round" aria-hidden="true">
+          <path class="brand-bars" d="M5 18V12M10 18V8M15 18V10" />
           <path d="M20 18V5" stroke="#FFC928" />
         </svg>
         <span>Cuadre</span>
       </a>
-      <nav aria-label="Enlaces">
-        <a href="privacidad.html">Privacidad</a>
-        <a href="https://github.com/JoseGlezHerrera/cuadre">Código</a>
+      <nav class="top-nav" aria-label="Principal">
+        <a class="top-link" href="./#bancos">Bancos</a>
+        <a class="top-link" href="privacidad.html">Privacidad</a>
+        <a class="top-link" href="https://github.com/JoseGlezHerrera/cuadre">Código</a>
+        <a class="top-try" href="app/">Probar</a>
       </nav>
     </header>
 
     <main id="contenido">
+      <!-- ---------- Portada: el cuadre de un mes, con la doble raya de los totales que cuadran ---------- -->
       <section class="hero" aria-labelledby="titulo">
         <div class="hero-text">
-          <h1 id="titulo">¿Te cuadran las cuentas?</h1>
+          <h1 id="titulo"><span class="h1-line">¿Te cuadran</span> <span class="h1-line">las cuentas?</span></h1>
           <p class="lead">
-            Cuadre lee el CSV de movimientos de Trade Republic y te dice cuánto te ha sobrado cada mes, cuánto ganarías
-            si vendes hoy y cuánto te tocará pagar en la Renta. Todo en tu móvil, sin enviar tus datos a ningún sitio.
+            Cuadre lee lo que ya descargas de tu banco y te dice cuánto te ha sobrado este mes, cuánto te quedaría si
+            vendes hoy y cuánto pagarás en la Renta. Sin cuentas ni servidores: todo se queda en tu móvil.
+          </p>
+          <div class="actions">
+            <a class="cta" href="app/">Probar en el navegador</a>
+            <p class="soon">Pronto en Google Play</p>
+          </div>
+          <p class="note">Con los datos de ejemplo o con tus archivos. Sin instalar nada y sin registrarte.</p>
+        </div>
+
+        <figure class="slip" aria-labelledby="slip-titulo">
+          <div class="paper" data-testid="slip">
+            <div class="paper-head">
+              <p class="paper-month" id="slip-titulo">Mayo de 2026</p>
+              <p class="paper-account">Cuenta de ejemplo</p>
+            </div>
+            <dl class="ledger">
+              <div class="line">
+                <dt>Nómina</dt>
+                <dd>+1850,00</dd>
+              </div>
+              <div class="line">
+                <dt>Intereses</dt>
+                <dd>+4,03</dd>
+              </div>
+              <div class="line">
+                <dt>Hogar y suministros</dt>
+                <dd>−717,56</dd>
+              </div>
+              <div class="line">
+                <dt>Supermercado</dt>
+                <dd>−467,71</dd>
+              </div>
+              <div class="line">
+                <dt>Restauración <span class="flag">un 77 % más que tu media</span></dt>
+                <dd>−205,64</dd>
+              </div>
+              <div class="line line-last">
+                <dt>Otras cuatro categorías <span class="sub">transporte, compras, deporte y suscripciones</span></dt>
+                <dd>−190,71</dd>
+              </div>
+            </dl>
+            <div class="total" data-testid="slip-total">
+              <p class="total-label">Te ha sobrado</p>
+              <p class="total-figure"><span class="int">+272</span><span class="dec">,41</span><span class="cur">€</span></p>
+              <p class="total-aside">Los 150,00 € que invertiste van aparte: invertir no es gastar.</p>
+            </div>
+          </div>
+          <figcaption>Datos de ejemplo. Los tuyos no salen de tu móvil.</figcaption>
+        </figure>
+      </section>
+
+      <!-- ---------- Bancos: qué descargas y qué hace Cuadre con ello ---------- -->
+      <section class="banks" id="bancos" aria-labelledby="bancos-titulo">
+        <div class="wrap">
+          <div class="section-head">
+            <h2 id="bancos-titulo">Tu banco ya te da el archivo. Cuadre lo entiende.</h2>
+            <p class="section-lead">
+              Sin conectar tu cuenta ni dar contraseñas: descargas los movimientos como siempre y Cuadre reconoce el formato
+              solo, por lo que hay dentro del archivo y no por cómo se llama.
+            </p>
+          </div>
+          <ul class="bank-list">
+            <li>
+              <h3>Trade Republic</h3>
+              <p class="fmt">CSV de transacciones</p>
+              <p>Compras, ventas, dividendos e intereses con sus impuestos, y cada pago con la tarjeta.</p>
+            </li>
+            <li>
+              <h3>CaixaBank e imagin</h3>
+              <p class="fmt">Excel o CSV de movimientos</p>
+              <p>Reconoce el IBAN de tu extracto y separa solos los traspasos entre tus cuentas.</p>
+            </li>
+            <li>
+              <h3>Revolut</h3>
+              <p class="fmt">Extracto en CSV</p>
+              <p>Solo lo completado, con la comisión aparte y una cuenta por cada producto.</p>
+            </li>
+            <li>
+              <h3>N26</h3>
+              <p class="fmt">CSV de la web</p>
+              <p>Su formato nuevo y el antiguo. Cada Space, como una cuenta más.</p>
+            </li>
+            <li>
+              <h3>Cualquier banco español</h3>
+              <p class="fmt">Norma 43, el cuaderno 43 de la AEB</p>
+              <p>Varias cuentas en un archivo, y comprueba que el saldo inicial más los movimientos da el final.</p>
+            </li>
+            <li>
+              <h3>Todos los demás</h3>
+              <p class="fmt">CSV o Excel</p>
+              <p>La primera vez le dices qué columna es qué. La siguiente, ya lo sabe.</p>
+            </li>
+          </ul>
+          <p class="aside">
+            En Android, desde la app de tu banco: «Compartir» y eliges Cuadre, sin ir a buscar el archivo. Y si te llega el
+            mismo extracto en Excel y en Norma 43, no se duplica nada.
+          </p>
+        </div>
+      </section>
+
+      <!-- ---------- Preguntas que te haces cada mes, con la respuesta de la app ---------- -->
+      <section class="answers" aria-labelledby="respuestas">
+        <h2 id="respuestas" class="sr-only">Lo que te contesta Cuadre</h2>
+
+        <article class="qa">
+          <div class="qa-text">
+            <h3>¿Cuánto me ha sobrado este mes?</h3>
+            <p class="answer"><span class="fig">+272,41&nbsp;€</span> <span class="lbl">en mayo</span></p>
+            <p class="desc">
+              Ingresos frente a gastos, con lo que inviertes aparte y sin contar como gasto los traspasos entre tus
+              cuentas. Y te avisa de lo que se sale de lo normal: «Restauración, un 77 % más que tu media».
+            </p>
+          </div>
+          <figure class="screen">
+            <picture>
+              <source srcset="img/resumen-oscuro.webp" media="(prefers-color-scheme: dark)" />
+              <img
+                src="img/resumen-claro.webp"
+                width="720"
+                height="1280"
+                loading="lazy"
+                decoding="async"
+                alt="Resumen de mayo en Cuadre: te ha sobrado 272,41 euros, con 1854,03 de ingresos y 1581,62 de gastos, y avisos de restauración y supermercado por encima de tu media."
+              />
+            </picture>
+          </figure>
+        </article>
+
+        <article class="qa">
+          <div class="qa-text">
+            <h3>¿En qué se me va el dinero?</h3>
+            <p class="answer"><span class="fig">717,56&nbsp;€</span> <span class="lbl">en hogar y suministros</span></p>
+            <p class="desc">
+              Cada movimiento va a su categoría por el tipo de comercio y por palabras clave. Si una no te convence, la
+              cambias y la conviertes en regla. También encuentra lo que pagas cada mes: el alquiler, el gimnasio, las
+              plataformas.
+            </p>
+          </div>
+          <figure class="screen">
+            <picture>
+              <source srcset="img/movimientos-oscuro.webp" media="(prefers-color-scheme: dark)" />
+              <img
+                src="img/movimientos-claro.webp"
+                width="720"
+                height="1280"
+                loading="lazy"
+                decoding="async"
+                alt="Movimientos de mayo agrupados por día, con buscador, filtros y la categoría de cada uno."
+              />
+            </picture>
+          </figure>
+        </article>
+
+        <article class="qa">
+          <div class="qa-text">
+            <h3>¿Y si vendo hoy?</h3>
+            <p class="answer"><span class="fig">958,79&nbsp;€</span> <span class="lbl">a tu cuenta, 47,62&nbsp;€ de beneficio limpio</span></p>
+            <p class="desc">
+              Con la comisión del bróker, lo que te costó de verdad por FIFO y el IRPF del ahorro, del 19 al 30 %. Te dice
+              también a qué precio dejas de perder y cuál necesitas para ganar lo que quieras, y te avisa de la regla de los
+              dos meses.
+            </p>
+          </div>
+          <figure class="screen">
+            <picture>
+              <source srcset="img/si-vendo-oscuro.webp" media="(prefers-color-scheme: dark)" />
+              <img
+                src="img/si-vendo-claro.webp"
+                width="720"
+                height="1280"
+                loading="lazy"
+                decoding="async"
+                alt="Simulación de venta de un fondo: entrarían 958,79 euros y el beneficio después de impuestos sería de 47,62 euros, con la comisión y el IRPF desglosados."
+              />
+            </picture>
+          </figure>
+        </article>
+
+        <article class="qa">
+          <div class="qa-text">
+            <h3>¿Cuánto pagaré en la Renta?</h3>
+            <p class="answer"><span class="fig">9,62&nbsp;€</span> <span class="lbl">por el ahorro en la de 2026</span></p>
+            <p class="desc">
+              Intereses, dividendos y ganancias o pérdidas por FIFO, con la cuota estimada, tu tipo marginal y cuánto te
+              falta para el siguiente tramo. Para residentes en territorio común.
+            </p>
+          </div>
+          <figure class="screen">
+            <picture>
+              <source srcset="img/renta-oscuro.webp" media="(prefers-color-scheme: dark)" />
+              <img
+                src="img/renta-claro.webp"
+                width="720"
+                height="1280"
+                loading="lazy"
+                decoding="async"
+                alt="Estimación de la Renta de 2026: 9,62 euros a pagar por el ahorro, con base, cuota y retenciones."
+              />
+            </picture>
+          </figure>
+        </article>
+
+        <article class="qa">
+          <div class="qa-text">
+            <h3>¿Me falta algún extracto?</h3>
+            <p class="answer"><span class="fig">Del 12 al 20 nov</span> <span class="lbl">en Revolut</span></p>
+            <p class="desc">
+              Cada cuenta dice hasta qué día la tienes al día y, si tu banco da el saldo, si te falta un tramo entre dos
+              importaciones. En Android, si pasan los días que elijas sin importarla, te lo recuerda, sin importes ni
+              saldos en la pantalla de bloqueo.
+            </p>
+          </div>
+          <div
+            class="mock"
+            role="img"
+            aria-label="Aviso de Cuadre en el móvil: «Hace 30 días que no importas CaixaBank». Debajo, Tus cuentas: CaixaBank, al día hasta el 30 de noviembre y con el recordatorio activado; Revolut, al día hasta el 21 de noviembre, con movimientos que faltan entre el 12 y el 20 de noviembre."
+          >
+            <div class="notif">
+              <svg class="notif-mark" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke-width="2.6" stroke-linecap="round">
+                <path d="M5 18V12M10 18V8M15 18V10M20 18V5" stroke="currentColor" />
+              </svg>
+              <div>
+                <p class="notif-app">Cuadre</p>
+                <p class="notif-title">Hace 30 días que no importas CaixaBank</p>
+                <p class="notif-body">Descarga los movimientos de tu banco y compártelos con Cuadre.</p>
+              </div>
+            </div>
+            <div class="accounts">
+              <p class="accounts-title">Tus cuentas</p>
+              <div class="acct">
+                <p class="acct-name">CaixaBank ···3456</p>
+                <p class="acct-meta">Al día hasta el 30 nov, 214 movimientos</p>
+                <p class="acct-remind"><span>Recordarme importarla</span><span class="toggle"></span></p>
+              </div>
+              <div class="acct">
+                <p class="acct-name">Revolut</p>
+                <p class="acct-meta">Al día hasta el 21 nov, 9 movimientos</p>
+                <p class="acct-gap">Faltan movimientos entre el 12 nov y el 20 nov</p>
+              </div>
+            </div>
+          </div>
+        </article>
+      </section>
+
+      <!-- ---------- Privacidad: un balance en el que todo da cero ---------- -->
+      <section class="privacy" id="privacidad" aria-labelledby="privacidad-titulo">
+        <div class="privacy-grid">
+          <div class="privacy-intro">
+            <h2 id="privacidad-titulo">Tus datos no salen de tu móvil.</h2>
+            <p class="section-lead">
+              Ni lo que descargas de tu banco ni lo que escribes tú. Cuadre no tiene un servidor al que mandarlo, y la web
+              en la que estás tampoco te sigue.
+            </p>
+          </div>
+          <div class="paper paper-zero" data-testid="zero">
+            <dl class="ledger">
+              <div class="line">
+                <dt>Servidores que reciben tus datos</dt>
+                <dd>0</dd>
+              </div>
+              <div class="line">
+                <dt>Cuentas que tienes que crear</dt>
+                <dd>0</dd>
+              </div>
+              <div class="line">
+                <dt>Anuncios, analítica y rastreadores</dt>
+                <dd>0</dd>
+              </div>
+              <div class="line line-last">
+                <dt>Scripts en esta página</dt>
+                <dd>0</dd>
+              </div>
+            </dl>
+            <div class="total total-zero">
+              <p class="total-label">Datos que salen de tu móvil</p>
+              <p class="total-figure"><span class="int">0</span><span class="cur">bytes</span></p>
+            </div>
+          </div>
+          <dl class="facts">
+            <div>
+              <dt>Todo pasa en tu dispositivo</dt>
+              <dd>
+                El archivo de tu banco se lee y se guarda solo ahí. La app no tiene adónde enviarlo: su política de
+                seguridad bloquea cualquier conexión externa.
+              </dd>
+            </div>
+            <div>
+              <dt>Fuera de la copia de Google</dt>
+              <dd>
+                En Android, tus datos no van a la copia automática ni pasan a otro móvil sin que lo pidas. Exportas una copia
+                cuando quieras, al sitio que elijas.
+              </dd>
+            </div>
+            <div>
+              <dt>Compruébalo tú</dt>
+              <dd>
+                El código está publicado en GitHub, y las pruebas de la app y de esta web fallan si hacen una sola petición
+                fuera.
+              </dd>
+            </div>
+          </dl>
+          <p class="privacy-link"><a href="privacidad.html">Lee la política de privacidad</a></p>
+        </div>
+      </section>
+
+      <!-- ---------- Probar ---------- -->
+      <section class="try" aria-labelledby="probar">
+        <div class="wrap">
+          <h2 id="probar">Pruébala ahora, sin instalar nada.</h2>
+          <p class="section-lead">
+            Con los datos de ejemplo o con el extracto de tu banco: se lee en tu navegador y no se sube a ningún sitio.
           </p>
           <div class="actions">
             <a class="cta" href="app/">Abrir Cuadre en el navegador</a>
             <p class="soon">Pronto en Google Play</p>
           </div>
-          <p class="note">Funciona sin instalar nada: pruébala con datos de ejemplo o con tu propio CSV.</p>
         </div>
-        <figure class="phone">
-          <picture>
-            <source srcset="img/resumen-oscuro.webp" media="(prefers-color-scheme: dark)" />
-            <img
-              src="img/resumen-claro.webp"
-              width="720"
-              height="1280"
-              alt="Resumen de mayo en Cuadre: te ha sobrado 272,41 euros, con 1854,03 de ingresos y 1581,62 de gastos."
-            />
-          </picture>
-        </figure>
-      </section>
-
-      <section class="steps" aria-labelledby="como">
-        <h2 id="como">Cómo funciona</h2>
-        <ol>
-          <li>
-            <h3>Descarga tus movimientos</h3>
-            <p>Desde Trade Republic, exporta tus transacciones a un archivo CSV.</p>
-          </li>
-          <li>
-            <h3>Ábrelo con Cuadre</h3>
-            <p>La app lo lee en tu dispositivo y separa gastos, ingresos, inversión y traspasos entre tus cuentas.</p>
-          </li>
-          <li>
-            <h3>Decide con números</h3>
-            <p>Revisa el mes, mira tu cartera y calcula antes de vender lo que te quedaría limpio.</p>
-          </li>
-        </ol>
-      </section>
-
-      <section class="screens" aria-labelledby="que">
-        <h2 id="que">Lo que te enseña</h2>
-        <div class="screens-row">
-          <figure>
-            <picture>
-              <source srcset="img/movimientos-oscuro.webp" media="(prefers-color-scheme: dark)" />
-              <img src="img/movimientos-claro.webp" width="720" height="1280" loading="lazy" alt="Lista de movimientos de mayo agrupados por día, con buscador y filtros." />
-            </picture>
-            <figcaption><strong>Movimientos.</strong> Cada gasto en su categoría, con buscador y el total de cada día.</figcaption>
-          </figure>
-          <figure>
-            <picture>
-              <source srcset="img/si-vendo-oscuro.webp" media="(prefers-color-scheme: dark)" />
-              <img src="img/si-vendo-claro.webp" width="720" height="1280" loading="lazy" alt="Simulación de venta de un fondo: entrarían 958,79 euros y el beneficio después de impuestos sería de 47,62 euros." />
-            </picture>
-            <figcaption><strong>¿Y si vendo?</strong> Lo que entraría en tu cuenta, ya con la comisión del bróker, el coste FIFO y el IRPF del ahorro.</figcaption>
-          </figure>
-          <figure>
-            <picture>
-              <source srcset="img/renta-oscuro.webp" media="(prefers-color-scheme: dark)" />
-              <img src="img/renta-claro.webp" width="720" height="1280" loading="lazy" alt="Estimación de la Renta de 2026: 9,62 euros a pagar por el ahorro, con base, cuota y retenciones." />
-            </picture>
-            <figcaption><strong>Renta.</strong> Una estimación de lo que pagarás por el ahorro, con tu tramo y dónde empieza el siguiente.</figcaption>
-          </figure>
-        </div>
-      </section>
-
-      <section class="privacy" aria-labelledby="datos">
-        <h2 id="datos">Tus datos no salen del móvil</h2>
-        <dl>
-          <div>
-            <dt>Sin servidor</dt>
-            <dd>No hay nada al otro lado: el CSV se procesa y se guarda solo en tu dispositivo.</dd>
-          </div>
-          <div>
-            <dt>Sin cuentas ni rastreo</dt>
-            <dd>No hay registro, publicidad, analítica ni SDK de terceros.</dd>
-          </div>
-          <div>
-            <dt>Copias, solo si tú las pides</dt>
-            <dd>En Android, los datos quedan fuera de la copia automática de Google. Exportas una copia cuando quieras, al sitio que elijas.</dd>
-          </div>
-        </dl>
-        <p><a href="privacidad.html">Lee la política de privacidad</a></p>
       </section>
     </main>
 
     <footer class="foot">
-      <p>
-        Cuadre no está afiliada a Trade Republic Bank GmbH ni cuenta con su respaldo. Las cifras fiscales son estimaciones
-        orientativas y no sustituyen el consejo de un asesor.
-      </p>
-      <p>
-        Hecha en Canarias por José Carlos González Herrera:
-        <a href="mailto:jose.gonzalezh@protonmail.com">jose.gonzalezh@protonmail.com</a>. Versión {{VERSION}}, {{YEAR}}.
-      </p>
+      <div class="foot-grid">
+        <p class="foot-brand">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke-width="2.6" stroke-linecap="round" aria-hidden="true">
+            <path class="brand-bars" d="M5 18V12M10 18V8M15 18V10" />
+            <path d="M20 18V5" stroke="#FFC928" />
+          </svg>
+          <span>Hecha en Canarias por José Carlos González Herrera.</span>
+        </p>
+        <nav class="foot-nav" aria-label="Más enlaces">
+          <a href="privacidad.html">Política de privacidad</a>
+          <a href="https://github.com/JoseGlezHerrera/cuadre">Código en GitHub</a>
+          <a href="https://github.com/JoseGlezHerrera/cuadre/blob/main/SECURITY.md">Informar de un fallo de seguridad</a>
+          <a href="mailto:jose.gonzalezh@protonmail.com">jose.gonzalezh@protonmail.com</a>
+        </nav>
+        <p class="legal">
+          Cuadre es independiente: no está afiliada a Trade Republic Bank GmbH, CaixaBank, S.A., Revolut, N26 ni a ningún otro
+          banco. Las cifras fiscales son estimaciones orientativas y no sustituyen el consejo de un asesor. Versión
+          {{VERSION}}, {{YEAR}}.
+        </p>
+      </div>
     </footer>
   </body>
 </html>
