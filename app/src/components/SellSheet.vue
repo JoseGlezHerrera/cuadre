@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import { Big } from "../core/money";
+import { priceNote } from "../core/market/labels";
 import { priceForNetProfit, simulate, type Simulation } from "../core/simulate";
+import { market } from "../market";
 import { store } from "../store";
 import { errorText, fmt, notify, pct, shares as fmtShares } from "../ui";
 import Icon from "./Icon.vue";
@@ -19,7 +21,11 @@ const targetPrice = ref<string | null>(null);
 const targetError = ref<string | null>(null);
 
 const data = computed(() => store.data.value);
-const storedPrice = computed(() => data.value.prices.find((p) => p.symbol === props.symbol)?.price ?? "");
+// Precio de partida: el efectivo de la cartera (automático si las cotizaciones en línea están encendidas)
+const live = computed(() => (props.symbol ? market.livePrices.value.get(props.symbol) : undefined));
+const automatic = computed(() => market.enabled.value && !!live.value && (live.value.source === "live" || live.value.source === "nav"));
+const storedPrice = computed(() => live.value?.priceEur ?? data.value.prices.find((p) => p.symbol === props.symbol)?.price ?? "");
+const liveNote = computed(() => (automatic.value && live.value ? priceNote(live.value, market.now.value).text : ""));
 
 function run(sh: string, price: string): { ok: true; sim: Simulation } | { ok: false; error: string } {
   try {
@@ -109,6 +115,7 @@ async function savePrice() {
           />
         </label>
       </div>
+      <p v-if="liveNote" class="muted xsmall" data-testid="sell-live-note">Precio automático. {{ liveNote }}.</p>
 
       <p v-if="!priceInput.trim()" class="muted">Escribe el precio al que venderías para ver el resultado.</p>
       <div v-else-if="result && !result.ok" class="notice error" role="alert">
@@ -179,7 +186,7 @@ async function savePrice() {
           <p v-if="targetError" class="small neg" role="alert">{{ targetError }}</p>
         </form>
 
-        <button v-if="priceDiffers" class="btn block" type="button" @click="savePrice">Guardar {{ priceInput }} € como precio actual</button>
+        <button v-if="priceDiffers && !automatic" class="btn block" type="button" @click="savePrice">Guardar {{ priceInput }} € como precio actual</button>
       </template>
 
       <p class="muted xsmall">

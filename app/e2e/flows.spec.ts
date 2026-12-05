@@ -137,7 +137,7 @@ test.describe("flujos principales", () => {
     await expect(page.getByText("Copia restaurada: 16 movimientos")).toBeVisible();
 
     await page.getByTestId("open-privacy").click();
-    await expect(page.getByRole("dialog")).toContainText("no recoge, no envía y no comparte");
+    await expect(page.getByRole("dialog")).toContainText("no recoge ni comparte tus datos");
     await closeSheet(page);
     await page.getByRole("button", { name: "Licencias de código abierto" }).click();
     await expect(page.getByRole("dialog")).toContainText("@vue/runtime-core");

@@ -15,7 +15,7 @@
     <title>Cuadre: ¿te cuadran las cuentas?</title>
     <meta
       name="description"
-      content="Cuadre lee lo que ya descargas de tu banco (Trade Republic, CaixaBank, Revolut, N26 o la Norma 43 de cualquier banco español) y te dice cuánto te ha sobrado, cuánto te quedaría si vendes y cuánto pagarás en la Renta. Sin servidores: tus datos no salen del móvil."
+      content="Cuadre lee lo que ya descargas de tu banco (Trade Republic, CaixaBank, Revolut, N26 o la Norma 43 de cualquier banco español) y te dice cuánto te ha sobrado, cuánto te quedaría si vendes y cuánto pagarás en la Renta. Sin servidores: tus movimientos no salen del móvil."
     />
     <link rel="canonical" href="{{SITE_URL}}/" />
     <meta property="og:type" content="website" />
@@ -308,10 +308,14 @@
       <section class="privacy" id="privacidad" aria-labelledby="privacidad-titulo">
         <div class="privacy-grid">
           <div class="privacy-intro">
-            <h2 id="privacidad-titulo">Tus datos no salen de tu móvil.</h2>
+            <h2 id="privacidad-titulo">Tus movimientos no salen de tu móvil.</h2>
             <p class="section-lead">
               Ni lo que descargas de tu banco ni lo que escribes tú. Cuadre no tiene un servidor al que mandarlo, y la web
               en la que estás tampoco te sigue.
+            </p>
+            <p class="section-lead">
+              Lo único opcional, en Android, son los precios de bolsa: si los activas, la app pide la cotización de tus
+              valores con sus códigos (ISIN), nunca con importes ni saldos.
             </p>
           </div>
           <div class="paper paper-zero" data-testid="zero">
@@ -334,7 +338,7 @@
               </div>
             </dl>
             <div class="total total-zero">
-              <p class="total-label">Datos que salen de tu móvil</p>
+              <p class="total-label">Importes y movimientos que salen de tu móvil</p>
               <p class="total-figure"><span class="int">0</span><span class="cur">bytes</span></p>
             </div>
           </div>
@@ -342,8 +346,8 @@
             <div>
               <dt>Todo pasa en tu dispositivo</dt>
               <dd>
-                El archivo de tu banco se lee y se guarda solo ahí. La app no tiene adónde enviarlo: su política de
-                seguridad bloquea cualquier conexión externa.
+                El archivo de tu banco se lee y se guarda solo ahí. La parte de la app que lo maneja no puede enviarlo a
+                ningún sitio: su política de seguridad bloquea cualquier conexión externa.
               </dd>
             </div>
             <div>
@@ -357,7 +361,7 @@
               <dt>Compruébalo tú</dt>
               <dd>
                 El código está publicado en GitHub, y las pruebas de la app y de esta web fallan si hacen una sola petición
-                fuera.
+                fuera. Las de los precios de bolsa comprueban qué lleva exactamente cada petición.
               </dd>
             </div>
           </dl>

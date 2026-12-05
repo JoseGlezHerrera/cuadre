@@ -7,7 +7,7 @@
 <h1 align="center">Cuadre</h1>
 
 <p align="center">
-  <b>Tus bancos y tu bróker en una sola app: cuánto te sobra cada mes, cómo va tu cartera y cuánto pagarás en la Renta, sin que tus datos salgan del móvil.</b>
+  <b>Tus bancos y tu bróker en una sola app: cuánto te sobra cada mes, cómo va tu cartera y cuánto pagarás en la Renta, sin que tus movimientos salgan del móvil.</b>
 </p>
 
 <p align="center">
@@ -50,7 +50,8 @@ Tienes la nómina en un banco, la tarjeta en otro y lo que inviertes en un brók
 
 ### Ve cómo va tu cartera
 
-- **Valor, coste y ganancia** de cada posición, con el coste por FIFO y las comisiones incluidas, y lo que ya has ganado con tus ventas. El precio actual lo pones tú (las cotizaciones automáticas llegan pronto).
+- **Valor, coste y ganancia** de cada posición, con el coste por FIFO y las comisiones incluidas, y lo que ya has ganado con tus ventas.
+- **Precios automáticos, si quieres (Android).** Con las cotizaciones en línea activadas, el valor de tu cartera y lo que se ha movido hoy se ponen al día solos, con 15–20 minutos de retraso y diciendo siempre de cuándo es cada precio. Fuera de horario, el último cierre con «mercado cerrado». Si no las activas, el precio lo pones tú.
 - **Reparto** de tu cartera y **rentabilidad anual** (TIR) en cuanto llevas un año invirtiendo.
 - **¿Y si vendo?**: lo que entraría en tu cuenta y lo que ganarías de verdad, después de la comisión del bróker y del IRPF. También el precio para no perder dinero, el que necesitas para ganar lo que te propongas y un aviso si te afecta la regla de los dos meses.
 
@@ -95,11 +96,11 @@ Cuadre está hecha para que no tengas que fiarte de nadie con tus movimientos.
 
 - **Sin cuentas ni registro.** Abres la app y la usas.
 - **Sin servidor.** Los archivos se leen en tu móvil y los datos se guardan en el espacio privado de la app. Ni el desarrollador ni nadie más los ve.
-- **Nada sale del móvil.** La app bloquea cualquier conexión externa y no lleva publicidad, analítica ni SDK de terceros.
+- **Tus movimientos no salen del móvil.** La parte de la app que maneja tus datos no puede conectarse a ningún sitio, y no lleva publicidad, analítica ni SDK de terceros.
 - **Fuera de la nube.** Tus datos no van en la copia automática de Google ni pasan solos a otro móvil. Las copias de seguridad las haces tú, cuando quieras, y decides dónde guardarlas.
 - **Sin las contraseñas de tu banco.** No conectas tu cuenta: importas el archivo que ya te da tu banco.
 
-Las cotizaciones en línea, cuando lleguen (ver [Próximamente](#próximamente)), serán opcionales y vendrán apagadas. Si las activas, solo saldrán del móvil los códigos de tus valores (ISIN y símbolos de bolsa) para pedir su precio. Nunca importes, saldos ni movimientos.
+**La única excepción son las cotizaciones en línea, y son opcionales.** Vienen apagadas y, antes de activarlas, la app te explica qué se envía y a quién. Si las activas, solo salen del móvil los códigos de tus valores (ISIN y símbolos de bolsa) y sus monedas: los precios se piden a EODHD con tu propia clave y el cambio de divisas, al Banco Central Europeo. Nunca importes, acciones, saldos ni movimientos, y nunca en segundo plano. Apagadas, Cuadre no se conecta a nada.
 
 Todos los detalles, en la [política de privacidad](https://joseglezherrera.github.io/cuadre/privacidad.html).
 
@@ -124,18 +125,18 @@ OFX, CAMT.053, `.ods`, PDF y Excel con contraseña todavía no se leen: si los i
 2. **Exporta tus movimientos** desde la app o la web de tu banco. En la tabla de arriba tienes qué archivo descargar de cada uno; de Trade Republic, mejor desde que abriste la cuenta.
 3. **Compártelo con Cuadre.** En Android, pulsa «Compartir» sobre el archivo y elige Cuadre. También puedes usar «Importar» dentro de la app.
 
-¿Quieres verla funcionar antes de usar tus datos? Al abrirla, pulsa «Probar con datos de ejemplo».
+¿Quieres verla funcionar antes de usar tus datos? Al abrirla, pulsa «Probar con datos de ejemplo». Y si quieres precios automáticos, en Ajustes activa «Cotizaciones en línea» y pega tu clave gratuita de EODHD.
 
 ## Preguntas frecuentes
 
 **¿Es seguro?**<br />
-Tus datos no salen del móvil: no hay servidor al que enviarlos ni cuenta que te puedan robar. Se guardan en el espacio privado de la app, fuera de la copia en la nube, y Cuadre valida campo a campo cada archivo que importas antes de guardar nada. Si encuentras un fallo de seguridad, cuéntamelo en privado como explica [SECURITY.md](SECURITY.md).
+Tus movimientos no salen del móvil: no hay servidor al que enviarlos ni cuenta que te puedan robar. Se guardan en el espacio privado de la app, fuera de la copia en la nube, y Cuadre valida campo a campo cada archivo que importas antes de guardar nada. Si activas las cotizaciones, solo salen los códigos de tus valores, y tu clave de EODHD se guarda cifrada en el almacén de claves del móvil. Si encuentras un fallo de seguridad, cuéntamelo en privado como explica [SECURITY.md](SECURITY.md).
 
 **¿Es gratis?**<br />
-Sí. Sin anuncios, sin suscripciones y sin compras dentro de la app. Si te resulta útil, puedes [apoyarla](#apoya-cuadre).
+Sí. Sin anuncios, sin suscripciones y sin compras dentro de la app. Las cotizaciones en línea usan tu propia clave de EODHD, que es gratuita (20 peticiones al día); EODHD tiene planes de pago si quieres más, pero Cuadre no cobra nada. Si te resulta útil, puedes [apoyarla](#apoya-cuadre).
 
 **¿Necesito crear una cuenta?**<br />
-No. Ni cuenta, ni correo, ni las contraseñas de tu banco.
+No. Ni cuenta, ni correo, ni las contraseñas de tu banco. Solo si quieres precios automáticos necesitas una clave gratuita de EODHD.
 
 **¿Qué bancos funcionan?**<br />
 Trade Republic, CaixaBank (e imagin), Revolut y N26 se reconocen solos, igual que la Norma 43 de cualquier banco español. Con cualquier otro banco que exporte CSV o Excel, le dices una vez qué es cada columna. Lo tienes en la [tabla de bancos](#bancos-y-brókers-compatibles).
@@ -153,7 +154,6 @@ No. Cuadre te da cálculos orientativos para que sepas por dónde vas, pero no e
 
 Estas funciones ya están hechas y llegarán en las próximas versiones:
 
-- **Cotizaciones en línea (opcionales):** el valor de tu cartera al momento, sin teclear precios. Solo en Android, apagadas de serie y con tu propia clave gratuita de EODHD.
 - **Planes de inversión:** configuras una vez «50 € al mes en tu ETF, el día 2» y Cuadre apunta cada compra sola, como estimada, hasta que importas el extracto del bróker y la real la sustituye.
 - **Buscador de mercado:** acciones, ETF e índices con su precio y su gráfica. Puedes seguirlos y, desde su ficha, apuntar una compra o crear un plan.
 - **Google Play:** la app se está preparando para publicarse allí.

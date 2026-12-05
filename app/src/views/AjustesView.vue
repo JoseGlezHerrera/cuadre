@@ -3,12 +3,14 @@ import { computed, onMounted, ref } from "vue";
 import Icon from "../components/Icon.vue";
 import ImportButton from "../components/ImportButton.vue";
 import LicensesSheet from "../components/LicensesSheet.vue";
+import MarketSettings from "../components/MarketSettings.vue";
 import OwnAccounts from "../components/OwnAccounts.vue";
 import { accountStatuses, type AccountStatus } from "../core/accounts";
 import { DEMO_SOURCE } from "../core/demo";
 import { REMIND_DAY_OPTIONS, accountPref, planReminders } from "../core/reminders";
 import PrivacySheet from "../components/PrivacySheet.vue";
 import { SITE_URL } from "../config";
+import { market } from "../market";
 import { reminders, remindersSupported } from "../native/reminders";
 import { readFileText, store } from "../store";
 import { confirmDialog, dayMonth, errorText, notify, ui } from "../ui";
@@ -155,13 +157,15 @@ const loadDemo = () =>
 async function wipe() {
   const ok = await confirmDialog({
     title: "Borrar todos los datos",
-    body: "Se eliminarán de este dispositivo todos los movimientos, reglas, precios y ajustes. No se puede deshacer.",
+    body: "Se eliminarán de este dispositivo todos los movimientos, reglas, precios y ajustes, y la clave de cotizaciones si la hay. No se puede deshacer.",
     confirm: "Borrar todo",
     danger: true,
   });
   if (!ok) return;
   await run(async () => {
     await store.wipe();
+    // También la clave de EODHD y los precios descargados (dicen qué valores tenías)
+    await market.wipe();
     ui.month = "";
     ui.tab = "resumen";
     notify("Datos borrados");
@@ -347,6 +351,8 @@ async function wipe() {
       </form>
     </section>
 
+    <MarketSettings />
+
     <section class="section" aria-labelledby="s-legal">
       <div class="section-head"><h2 id="s-legal">Privacidad y legal</h2></div>
       <ul class="group">
@@ -355,7 +361,7 @@ async function wipe() {
             <Icon name="lock" :size="22" />
             <span class="row-main">
               <span>Política de privacidad</span>
-              <span class="muted xsmall">No se recoge ningún dato: todo se queda en tu dispositivo.</span>
+              <span class="muted xsmall">No se recoge ningún dato. Solo salen del móvil, si las activas, las peticiones de cotizaciones.</span>
             </span>
             <Icon name="chevron-right" :size="18" />
           </button>

@@ -19,10 +19,11 @@ import { Big } from "../money";
 import { buildLedger, isLossBlocked, xirr } from "../portfolio";
 import { detectSubscriptions, monthSummary, portfolioView, taxReport } from "../reports";
 import { emptyData, type AppData, type RawTx } from "../types";
+import { emptyMarketSettings } from "../market/types";
 
 const FIXTURE = readFileSync(join(__dirname, "fixtures", "sample.csv"), "utf8");
 const HEADER = FIXTURE.split("\n")[0];
-const OWN = { ownIbans: ["ES0000000000000000000001"], ownNames: [], reviewedAccounts: true, sellFee: "1", importProfiles: [], accountPrefs: [] };
+const OWN = { ownIbans: ["ES0000000000000000000001"], ownNames: [], reviewedAccounts: true, sellFee: "1", importProfiles: [], accountPrefs: [], market: emptyMarketSettings() };
 
 function loaded(): AppData {
   const { rows } = parseTrCsv(FIXTURE);
