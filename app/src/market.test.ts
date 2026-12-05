@@ -12,7 +12,7 @@ vi.mock("@capacitor/filesystem", () => ({ Directory: {}, Encoding: {}, Filesyste
 import { importRows, loadDemo } from "./core/data";
 import { parseTrCsv } from "./core/import/tr";
 import { ECB_CURRENCIES } from "./core/market/ecb";
-import { setMarketEnabled, setOverride } from "./core/market/settings";
+import { addWatch, setMarketEnabled, setOverride } from "./core/market/settings";
 import { CODE_RE, ISIN_RE, MarketError, type MarketRequest } from "./core/market/types";
 import { emptyData, type AppData } from "./core/types";
 import { createMarket, type MarketFiles } from "./market";
@@ -462,5 +462,105 @@ describe("precio de un día (compras de los planes)", () => {
     await nokey.m.init();
     expect((await nokey.m.pricesOn([{ isin: ACME, date: "2026-11-02" }])).size).toBe(0);
     expect(nokey.calls).toEqual([]);
+  });
+});
+
+describe("buscador de mercado", () => {
+  const SEARCH = [
+    { Code: "NVDA", Exchange: "US", Name: "NVIDIA Corporation", Type: "Common Stock", Currency: "USD", ISIN: "US67066G1040" },
+    { Code: "NVD", Exchange: "F", Name: "NVIDIA Corporation", Type: "Common Stock", Currency: "EUR", ISIN: "US67066G1040" },
+  ];
+  const handler = defaultHandler({
+    "eodhd.search": (req) => ok(req.endpoint === "eodhd.search" && req.query.toLowerCase().startsWith("nvidia") ? SEARCH : search[(req as { query: string }).query] ?? []),
+    "eodhd.eod": () => ok([{ date: "2026-12-03", close: 140 }, { date: "2026-12-04", close: 142 }]),
+    "eodhd.intraday": () => ok([{ timestamp: 1_796_390_000, close: 141 }]),
+  });
+
+  it("solo sale lo escrito (limpio); repetirla, aunque cambien mayúsculas o acentos, no gasta", async () => {
+    const s = setup({ handler });
+    await s.m.init();
+    s.calls.length = 0;
+    const r = await s.m.search("  NVIDIA<script> ");
+    expect(r.map((l) => l.code)).toEqual(["NVD.F"]);
+    expect(s.calls).toEqual([{ endpoint: "eodhd.search", query: "NVIDIA script", limit: 20 }]);
+    await s.m.search("nvidia SCRIPT");
+    expect(s.calls).toHaveLength(1);
+    expect(await s.m.search("n")).toEqual([]); // menos de 2 letras: ni se pide
+    expect(s.calls).toHaveLength(1);
+    expect(s.m.cache.value.usage.calls).toBeGreaterThanOrEqual(1);
+  });
+
+  it("sin cuota, sin clave o con las cotizaciones apagadas: se explica y no se pide nada", async () => {
+    const quota = setup({
+      handler: defaultHandler({ "eodhd.user": () => ok({ apiRequests: 20, apiRequestsDate: "2026-12-04", dailyRateLimit: 20, subscriptionMode: "free" }) }),
+    });
+    await quota.m.init();
+    await quota.m.refresh();
+    quota.calls.length = 0;
+    await expect(quota.m.search("apple")).rejects.toMatchObject({ kind: "quota" });
+    expect(quota.calls).toEqual([]);
+    const off = setup({ data: baseData(), handler });
+    await off.m.init();
+    await expect(off.m.search("apple")).rejects.toMatchObject({ kind: "unavailable" });
+    const nokey = setup({ hasKey: false, handler });
+    await nokey.m.init();
+    await expect(nokey.m.search("apple")).rejects.toMatchObject({ kind: "no-key" });
+    expect([...off.calls, ...nokey.calls]).toEqual([]);
+  });
+
+  it("gráfica: una petición por valor y día, con una ventana fija; la intradía cuesta 5 y se guarda 10 min", async () => {
+    const s = setup({ handler });
+    await s.m.init();
+    s.calls.length = 0;
+    expect(await s.m.chart("NVD.F")).toHaveLength(2);
+    await s.m.chart("NVD.F");
+    expect(s.calls).toEqual([{ endpoint: "eodhd.eod", code: "NVD.F", from: "1996-12-11", to: "2026-12-04" }]);
+    const before = s.m.cache.value.usage.calls;
+    await s.m.intraday("NVD.F");
+    await s.m.intraday("NVD.F");
+    const intra = s.calls.filter((c) => c.endpoint === "eodhd.intraday");
+    expect(intra).toHaveLength(1);
+    const to = Math.floor(NOW.getTime() / 1000);
+    expect(intra[0]).toEqual({ endpoint: "eodhd.intraday", code: "NVD.F", from: to - 36 * 3600, to });
+    expect(s.m.cache.value.usage.calls - before).toBe(5);
+  });
+
+  it("plan gratuito: la gráfica pide solo el último año (lo que da) y la intradía ni se pide", async () => {
+    const free = defaultHandler({
+      "eodhd.user": () => ok({ apiRequests: 3, apiRequestsDate: "2026-12-04", dailyRateLimit: 20, extraLimit: 500, subscriptionMode: "free" }),
+      "eodhd.eod": handler,
+      "eodhd.intraday": handler,
+    });
+    const s = setup({ handler: free });
+    await s.m.init();
+    await s.m.refresh();
+    expect(s.m.cache.value.account?.plan).toBe("free");
+    s.calls.length = 0;
+    const before = s.m.cache.value.usage.calls;
+    await s.m.chart("NVD.F");
+    expect(s.calls).toEqual([{ endpoint: "eodhd.eod", code: "NVD.F", from: "2025-12-04", to: "2026-12-04" }]);
+    await expect(s.m.intraday("NVD.F")).rejects.toMatchObject({ kind: "forbidden" });
+    expect(s.calls).toHaveLength(1);
+    expect(s.m.cache.value.usage.calls - before).toBe(1);
+  });
+
+  it("intradía no incluida en el plan (403): se dice y no rompe nada", async () => {
+    const s = setup({ handler: defaultHandler({ "eodhd.intraday": () => ({ status: 403, body: "" }) }) });
+    await s.m.init();
+    await expect(s.m.intraday("NVD.F")).rejects.toMatchObject({ kind: "forbidden" });
+    expect(s.m.cache.value.cooldown).toBeNull();
+  });
+
+  it("lista de seguimiento: precios en lote, solo de lo que toca", async () => {
+    const s = setup({ handler });
+    s.setData(addWatch(addWatch(on(baseData()), { code: "NVD.F", name: "NVIDIA", isin: "US67066G1040", currency: "EUR", type: "stock" }, NOW), { code: "ACME.US", name: "Acme", isin: ACME, currency: "USD", type: "stock" }, NOW));
+    await s.m.init();
+    s.calls.length = 0;
+    expect(await s.m.refreshWatch()).toBe(1); // NVD.F no existe en el simulado: solo ACME.US
+    expect(s.calls).toEqual([{ endpoint: "eodhd.realtime", codes: ["NVD.F", "ACME.US"] }]);
+    s.calls.length = 0;
+    await s.m.refreshWatch();
+    // ACME.US recién pedido: solo se vuelve a probar NVD.F
+    expect(s.calls).toEqual([{ endpoint: "eodhd.realtime", codes: ["NVD.F"] }]);
   });
 });

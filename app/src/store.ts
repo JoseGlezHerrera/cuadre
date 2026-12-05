@@ -5,7 +5,7 @@ import * as ops from "./core/data";
 import { ImportError, MAX_FILE_BYTES, type InputFile } from "./core/import/bytes";
 import { parseWithProfile, type MappingSuggestion } from "./core/import/generic";
 import { deviceIsoDate } from "./core/market/dates";
-import { clearOverride, setMarketEnabled, setOverride } from "./core/market/settings";
+import { addWatch, clearOverride, removeWatch, setMarketEnabled, setOverride } from "./core/market/settings";
 import type { Listing } from "./core/market/types";
 import * as plans from "./core/plans/plans";
 import { analyzeFile } from "./core/import/index";
@@ -104,6 +104,8 @@ export interface ImportReport {
   planReplaced: number;
   /** Estimadas que no casan con nada del archivo (que cubría su fecha): para que decidas en Cartera. */
   planDisputed: number;
+  /** Compras que apuntaste a mano y que no están en el archivo (siguen como estimadas). */
+  manualUnmatched: number;
 }
 
 /** Archivo que necesita que el usuario diga qué es cada columna. */
@@ -181,6 +183,7 @@ function commitImport(parsed: ImportParse, fileName: string, profile: ImportProf
       to: dates[dates.length - 1] ?? null,
       planReplaced: rec.replaced,
       planDisputed: rec.disputed.length,
+      manualUnmatched: rec.manualUnmatched.length,
     };
     const changed = out.inserted > 0 || demoRemoved || !!profile || out.ownIbansAdded.length > 0 || inFile.size > 0 || rec.data !== imported.data;
     return { next: changed ? out.data : null, result: report };
@@ -315,6 +318,25 @@ export const store = {
       return { next, result: rows.length };
     });
   },
+  /** «Apuntar una compra» desde el buscador: estimada hasta que el CSV del bróker traiga la real. */
+  addManualBuy(input: plans.ManualBuyInput) {
+    const id = randomId();
+    return commit((d) => ops.importRows(d, [plans.manualBuyTx(d, input, id, deviceIsoDate(new Date()))]).data, "Compra apuntada");
+  },
+  /** Quitar una compra estimada (de un plan: no se volverá a apuntar). */
+  removeEstimate(txId: string) {
+    return commit((d) => plans.removeEstimate(d, txId), "Compra estimada quitada");
+  },
+
+  // ---------- Lista de seguimiento ----------
+
+  watch(l: Pick<Listing, "code" | "name" | "isin" | "currency" | "type">) {
+    return commit((d) => addWatch(d, l, new Date()));
+  },
+  unwatch(code: string) {
+    return commit((d) => removeWatch(d, code));
+  },
+
   resolvePlanDispute(planId: string, key: string, decision: "keep" | "drop" | { realTxId: string }) {
     return commit((d) => plans.resolveDispute(d, planId, key, decision), decision === "keep" ? undefined : "Compra estimada quitada");
   },

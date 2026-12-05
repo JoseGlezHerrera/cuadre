@@ -201,6 +201,20 @@ export function parseEod(body: string, maxBars = 20_000): Bar[] {
   return [...byDate].map(([date, close]) => ({ date, close })).sort((a, b) => (a.date < b.date ? -1 : 1));
 }
 
+/** Precios intradía (cada 5 minutos): instantes dentro de la ventana pedida y precios válidos. */
+export function parseIntraday(body: string, from: number, to: number): { t: number; close: string }[] {
+  const raw = parseJson(body);
+  if (!Array.isArray(raw)) throw badResponse();
+  const out = new Map<number, string>();
+  for (const r of raw.slice(0, 5000)) {
+    if (!isObj(r)) continue;
+    const t = intIn(r.timestamp, from - 86_400, to + 86_400);
+    const close = positiveDecimal(r.close, MAX_PRICE);
+    if (t !== null && close) out.set(t, close);
+  }
+  return [...out].map(([t, close]) => ({ t, close })).sort((a, b) => a.t - b.t);
+}
+
 export function navQuote(bars: readonly Bar[], code: string, currency: string, fetchedAt: Date): Quote | MarketError {
   const today = todayUtcIso(fetchedAt);
   const valid = bars.filter((b) => b.date <= today);
@@ -316,9 +330,25 @@ export function createEodhd(transport: MarketTransport): QuoteProvider {
       return parseUser(await call({ endpoint: "eodhd.user" }));
     },
 
-    async history(listing, from, to) {
+    async history(listing, from, to, maxBars = 1000) {
       if (!CODE_RE.test(listing.code)) throw new MarketError("bad-response", "Símbolo no válido");
-      return parseEod(await call({ endpoint: "eodhd.eod", code: listing.code, from, to }), 1000);
+      return parseEod(await call({ endpoint: "eodhd.eod", code: listing.code, from, to }), maxBars);
+    },
+
+    async search(query) {
+      // Llega ya limpio (normalizeQuery); aquí solo se comprueba
+      if (!/^[\p{L}\p{N} .&'-]{2,40}$/u.test(query) || !query.trim()) throw new MarketError("bad-response", "Búsqueda no válida");
+      try {
+        return parseSearch(await call({ endpoint: "eodhd.search", query, limit: 20 }));
+      } catch (e) {
+        if (e instanceof MarketError && e.kind === "not-found") return [];
+        throw e;
+      }
+    },
+
+    async intraday(listing, from, to) {
+      if (!CODE_RE.test(listing.code) || !(to > from)) throw new MarketError("bad-response", "Petición no válida");
+      return parseIntraday(await call({ endpoint: "eodhd.intraday", code: listing.code, from, to }), from, to);
     },
 
     cost(listings) {

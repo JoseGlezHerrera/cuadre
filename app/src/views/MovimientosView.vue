@@ -11,7 +11,7 @@ import { cashDelta, toEur } from "../core/money";
 import { monthOf } from "../core/reports";
 import type { Kind, Tx } from "../core/types";
 import { store } from "../store";
-import { categoryIcon, dayLabel, errorText, fmt, maskIban, notify, ui } from "../ui";
+import { categoryIcon, confirmDialog, dayLabel, errorText, fmt, maskIban, notify, ui } from "../ui";
 
 const KIND_LABEL: Record<Kind, string> = {
   gasto: "Gasto",
@@ -42,7 +42,7 @@ const concept = (t: Tx) => {
   if (t.op === "sell") return `Venta de ${base}`;
   if (t.op === "subscription") return `${toEur(cashDelta(t)) < 0 ? "Reserva de IPO" : "Devolución de IPO"}: ${base}`;
   if (t.op === "buy") {
-    if (isEstimated(t)) return `Plan de inversión (estimada): ${base}`;
+    if (isEstimated(t)) return t.source === "plan" ? `Plan de inversión (estimada): ${base}` : `Compra apuntada (estimada): ${base}`;
     if (/SAVINGS_PLAN/i.test(t.sourceType)) return `Plan de inversión: ${base}`;
     return t.recurring ? base : `Compra de ${base}`;
   }
@@ -105,6 +105,25 @@ function open(t: Tx) {
   applyAll.value = true;
 }
 const close = () => (selectedId.value = null);
+
+/** Compra estimada (de un plan o apuntada a mano): quitarla si no se hizo. La de un plan no se vuelve a apuntar. */
+async function removeEstimate() {
+  const t = selected.value;
+  if (!t || !isEstimated(t)) return;
+  const ok = await confirmDialog({
+    title: "Quitar la compra estimada",
+    body: t.source === "plan" ? "Se quita de tu cartera y el plan no la volverá a apuntar." : "Se quita de tu cartera.",
+    confirm: "Quitar",
+    danger: true,
+  });
+  if (!ok) return;
+  try {
+    await store.removeEstimate(t.id);
+    close();
+  } catch (e) {
+    notify(errorText(e), { kind: "error" });
+  }
+}
 
 async function saveCategory() {
   const t = selected.value;
@@ -212,10 +231,21 @@ async function toggleOwn() {
           <div v-if="selected.description && selected.description !== selected.name">
             <dt>Concepto</dt><dd class="wrap">{{ selected.description }}</dd>
           </div>
-          <div v-if="selected.sourceType && selected.sourceType !== selected.name">
+          <div v-if="selected.sourceType && selected.sourceType !== selected.name && !isEstimated(selected)">
             <dt>Según el banco</dt><dd class="muted small wrap">{{ selected.sourceType }}</dd>
           </div>
         </dl>
+
+        <template v-if="isEstimated(selected)">
+          <p class="notice info" data-testid="tx-estimated">
+            <Icon name="info" :size="20" />
+            <span>
+              {{ selected.source === "plan" ? "Compra estimada de tu plan de inversión" : "Compra que apuntaste tú" }}: se sustituirá por la
+              real al importar el CSV de tu bróker.
+            </span>
+          </p>
+          <button class="btn block" type="button" data-testid="tx-remove-estimate" @click="removeEstimate">Quitar esta compra</button>
+        </template>
 
         <template v-if="categoriesFor(selected.kind).length">
           <label class="field">

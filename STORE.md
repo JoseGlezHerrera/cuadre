@@ -55,7 +55,8 @@ Tus planes de inversión, al día
 Tu cartera, al día (opcional)
 • Precios automáticos de tus acciones, ETF y fondos: valor, ganancia y variación del día sin teclear nada
 • Con 15-20 minutos de retraso, y «mercado cerrado» fuera de horario
-• Necesita una clave gratuita de EODHD; solo se envían los códigos de tus valores, nunca importes
+• Busca acciones, ETF e índices, mira su gráfica y síguelos; desde su ficha, apunta una compra o crea un plan
+• Necesita una clave gratuita de EODHD; solo se envían los códigos de tus valores y lo que buscas, nunca importes
 
 ¿Y si vendo hoy?
 • Lo que entraría en tu cuenta y tu beneficio neto, ya con la comisión del bróker y el IRPF del ahorro
@@ -67,7 +68,7 @@ Tu Renta
 • Cuota estimada del ahorro, con tu tramo y dónde empieza el siguiente
 
 Privacidad de verdad
-Sin registro, sin servidores, sin publicidad y sin analítica: todo se procesa en tu dispositivo. Tus datos quedan fuera de la copia automática en la nube y solo exportas una copia cuando tú quieres. Si activas los precios automáticos, la app pide las cotizaciones a EODHD y el cambio al Banco Central Europeo con los códigos de tus valores (ISIN): nunca importes, acciones ni saldos.
+Sin registro, sin servidores, sin publicidad y sin analítica: todo se procesa en tu dispositivo. Tus datos quedan fuera de la copia automática en la nube y solo exportas una copia cuando tú quieres. Si activas los precios automáticos, la app pide las cotizaciones a EODHD y el cambio al Banco Central Europeo con los códigos de tus valores (ISIN) y, si usas el buscador, con lo que escribes en él: nunca importes, acciones ni saldos.
 
 Pruébala sin importar nada con los datos de ejemplo.
 
@@ -91,7 +92,7 @@ Compatible con el archivo de exportación de transacciones (CSV) de Trade Republ
 
 ### Seguridad de los datos con cotizaciones
 
-Para Google, «recoger» es que un dato salga del móvil, aunque vaya directo a un tercero y no al desarrollador. Con las cotizaciones en línea salen los códigos de los valores que tienes, así que el formulario ya no puede decir «no se recogen datos». Respuestas:
+Para Google, «recoger» es que un dato salga del móvil, aunque vaya directo a un tercero y no al desarrollador. Con las cotizaciones en línea salen los códigos de los valores que tienes y lo que escribes en el buscador de mercado, así que el formulario ya no puede decir «no se recogen datos». Respuestas:
 
 | Pregunta | Respuesta |
 |---|---|
@@ -100,11 +101,12 @@ Para Google, «recoger» es que un dato salga del móvil, aunque vaya directo a 
 | ¿Los usuarios pueden pedir que se eliminen sus datos? | **No**. Lo que guarda la app se borra en Ajustes, pero la única copia fuera del móvil la tiene EODHD, en la cuenta del propio usuario, y Cuadre no puede borrarla |
 | **Información financiera → Otra información financiera** (qué valores tienes, por su ISIN y símbolo) | Recogida: **sí**. Compartida: **no**. Efímera: **no** (Cuadre no controla lo que EODHD conserve). **Opcional** (apagado de serie). Finalidad: **Funciones de la app** |
 | **Información personal → ID de usuario** (la clave de EODHD identifica la cuenta del usuario allí) | Recogida: **sí**. Compartida: **no**. Efímera: **no**. **Opcional**. Finalidad: **Funciones de la app** |
-| Todo lo demás (ubicación, contactos, mensajes, fotos, actividad, identificadores del dispositivo…) | No |
+| **Actividad en apps → Historial de búsqueda en la aplicación** (lo que escribes en el buscador de mercado se envía a EODHD para buscar) | Recogida: **sí**. Compartida: **no**. Efímera: **no**. **Opcional**. Finalidad: **Funciones de la app** |
+| Todo lo demás (ubicación, contactos, mensajes, fotos, el resto de la actividad en apps, identificadores del dispositivo…) | No |
 
 Por qué «compartida: no»: el envío a EODHD y al BCE lo inicia el usuario al activar la función, tras una divulgación destacada dentro de la app (la hoja «Cotizaciones en línea», con *Activar* y *Ahora no*), y esas son excepciones de «compartir» en la definición de Google. Si prefieres el criterio más conservador, marca también «compartida» con la misma finalidad: es igual de cierto y solo cambia la etiqueta de la ficha.
 
-Lo que cambia en la ficha pública: deja de poner «No se recogen datos» y pasa a «Esta app puede recoger estos tipos de datos: información financiera e información personal», con «Los datos se cifran en tránsito». Cuando llegue el buscador de mercado (rama `feat/buscador`), añade **Actividad en apps → Historial de búsqueda en la aplicación** (lo que escribes en el buscador se envía a EODHD), recogida y opcional.
+Lo que cambia en la ficha pública: deja de poner «No se recogen datos» y pasa a «Esta app puede recoger estos tipos de datos: información financiera, información personal y actividad en apps», con «Los datos se cifran en tránsito». La lista de seguidos y las compras apuntadas a mano no salen del móvil (solo los símbolos, al pedir sus precios), así que no añaden nada más al formulario.
 
 La divulgación destacada cumple la política de Datos de usuario: está dentro de la app, aparece justo al activar la función (no solo en la política de privacidad), dice qué datos, para qué y a quién, y pide una acción afirmativa; cerrarla o pulsar *Ahora no* no activa nada.
 

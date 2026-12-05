@@ -6,9 +6,26 @@ import { isDemoSymbol } from "../demo";
 import type { AppData } from "../types";
 import type { MarketCache } from "./cache";
 import { isObj, isoDateTime, text } from "./schema";
-import { CODE_RE, CURRENCY_RE, ISIN_RE, emptyMarketSettings, type InstrumentOverride, type Listing, type MarketSettings } from "./types";
+import { CODE_RE, CURRENCY_RE, ISIN_RE, emptyMarketSettings, type InstrumentOverride, type Listing, type ListingType, type MarketSettings, type WatchItem } from "./types";
 
 const MAX_OVERRIDES = 500;
+export const MAX_WATCH = 50;
+const TYPES: ListingType[] = ["stock", "etf", "fund", "index", "other"];
+
+function readWatch(raw: unknown): WatchItem[] {
+  const seen = new Set<string>();
+  const out: WatchItem[] = [];
+  for (const w of Array.isArray(raw) ? raw.slice(0, MAX_WATCH) : []) {
+    if (!isObj(w) || typeof w.code !== "string" || !CODE_RE.test(w.code) || seen.has(w.code)) continue;
+    const currency = typeof w.currency === "string" && CURRENCY_RE.test(w.currency) ? w.currency : null;
+    const addedAt = isoDateTime(w.addedAt);
+    if (!currency || !addedAt || !TYPES.includes(w.type as ListingType)) continue;
+    const isin = typeof w.isin === "string" && ISIN_RE.test(w.isin) && !isDemoSymbol(w.isin) ? w.isin : null;
+    seen.add(w.code);
+    out.push({ code: w.code, name: text(w.name, 120) || w.code, isin, currency, type: w.type as ListingType, addedAt });
+  }
+  return out;
+}
 
 export function readMarketSettings(raw: unknown): MarketSettings {
   if (!isObj(raw)) return emptyMarketSettings();
@@ -29,7 +46,29 @@ export function readMarketSettings(raw: unknown): MarketSettings {
     enabled: raw.enabled === true && consentAt !== null,
     consentAt,
     overrides,
+    watchlist: readWatch(raw.watchlist),
   };
+}
+
+/** Seguir un valor del buscador (o dejar de seguirlo). */
+export function addWatch(data: AppData, l: Pick<Listing, "code" | "name" | "isin" | "currency" | "type">, now: Date): AppData {
+  if (!CODE_RE.test(l.code) || !CURRENCY_RE.test(l.currency) || !TYPES.includes(l.type)) throw new Error("Valor no válido");
+  const m = data.settings.market;
+  if (m.watchlist.some((w) => w.code === l.code)) return data;
+  if (m.watchlist.length >= MAX_WATCH) throw new Error(`Como mucho ${MAX_WATCH} valores en seguimiento.`);
+  const item: WatchItem = {
+    code: l.code,
+    name: text(l.name, 120) || l.code,
+    isin: l.isin && ISIN_RE.test(l.isin) && !isDemoSymbol(l.isin) ? l.isin : null,
+    currency: l.currency,
+    type: l.type,
+    addedAt: now.toISOString(),
+  };
+  return withMarket(data, { ...m, watchlist: [...m.watchlist, item] });
+}
+
+export function removeWatch(data: AppData, code: string): AppData {
+  return withMarket(data, { ...data.settings.market, watchlist: data.settings.market.watchlist.filter((w) => w.code !== code) });
 }
 
 const withMarket = (data: AppData, market: MarketSettings): AppData => ({ ...data, settings: { ...data.settings, market } });
