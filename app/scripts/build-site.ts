@@ -95,7 +95,7 @@ const policy =
   cut < 0 ? render(blocks) : `${render(blocks.slice(0, cut + 1))}\n<div lang="en">\n${render(blocks.slice(cut + 1))}\n</div>`;
 writeFileSync(
   join(OUT, "privacidad.html"),
-  `${head("Política de privacidad de Cuadre", "privacidad.html", "Cuadre no recoge, no envía y no comparte ningún dato personal.")}
+  `${head("Política de privacidad de Cuadre", "privacidad.html", "Cuadre no recoge ni comparte tus datos: todo se procesa en tu dispositivo.")}
     <main id="contenido" class="doc">
       <p><a class="back" href="./">Volver a Cuadre</a></p>
 ${policy}

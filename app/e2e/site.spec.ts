@@ -129,7 +129,8 @@ test("el cuadre de la portada cuadra y sale de los datos de ejemplo de la app, n
 test("política alojada: completa, con la parte en inglés marcada y sin marcadores", async ({ page }) => {
   await page.goto(base + "privacidad.html");
   await expect(page.getByRole("heading", { level: 1, name: "Política de privacidad de Cuadre" })).toBeVisible();
-  await expect(page.getByText("Cuadre no recoge, no envía y no comparte ningún dato personal.")).toBeVisible();
+  await expect(page.getByText("Cuadre no recoge ni comparte tus datos", { exact: false }).first()).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Cotizaciones en línea (opcionales, solo en Android)" })).toBeVisible();
   await expect(page.locator('[lang="en"]').getByRole("heading", { name: "Privacy policy (English)" })).toBeVisible();
   await expect(page.getByRole("link", { name: "jose.gonzalezh@protonmail.com" }).first()).toHaveAttribute("href", "mailto:jose.gonzalezh@protonmail.com");
   expect(await page.content()).not.toContain("{{");

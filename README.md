@@ -22,7 +22,7 @@
 
 **Cuadre** es una app de finanzas personales que lee lo que ya descargas de tu banco y te dice cuánto te ha sobrado este mes, cuánto te quedaría si vendes hoy y cuánto pagarás en la Renta.
 
-**No tiene servidor.** Los archivos se leen en tu móvil (o en tu navegador) y los datos no salen de ahí: sin cuentas, sin analítica, sin SDK de terceros. App Android (pronto en Google Play) y la misma app en la web, con datos de ejemplo para probarla sin instalar nada.
+**No tiene servidor.** Los archivos se leen en tu móvil (o en tu navegador) y tus movimientos no salen de ahí: sin cuentas, sin analítica, sin SDK de terceros. Lo único opcional (y apagado de serie) son los precios de bolsa en Android, que se piden con los códigos de tus valores y nunca con importes. App Android (pronto en Google Play) y la misma app en la web, con datos de ejemplo para probarla sin instalar nada.
 
 <p align="center">
   <picture><source media="(prefers-color-scheme: dark)" srcset="site/img/resumen-oscuro.webp" /><img src="site/img/resumen-claro.webp" width="23%" alt="Resumen del mes: te ha sobrado 272,41 euros." /></picture>
@@ -41,7 +41,7 @@
 | **¿En qué se me va el dinero?** | Categorías automáticas (código MCC del comercio y palabras clave) que puedes corregir y convertir en reglas. Buscador, filtros, totales por día y «deshacer». |
 | **¿Y si vendo hoy?** | Lo que entraría en tu cuenta y el beneficio neto, con la comisión del bróker, el coste por **FIFO** y el **IRPF del ahorro** (tramos del 19 al 30 % sobre lo ya realizado en el año). El precio para no perder, el necesario para ganar X € netos y aviso de la regla de los 2 meses. |
 | **¿Cuánto pagaré en la Renta?** | Intereses, dividendos y ganancias o pérdidas por FIFO, con la **cuota estimada**, el tipo marginal y dónde empieza el siguiente tramo. |
-| **¿Cómo va mi cartera?** | Lotes FIFO, coste con comisiones, ganancia latente y realizada, reparto y rentabilidad anual (XIRR, con un año de historia o más). |
+| **¿Cómo va mi cartera?** | Lotes FIFO, coste con comisiones, ganancia latente y realizada, reparto y rentabilidad anual (XIRR, con un año de historia o más). En Android, **precios automáticos** opcionales: valor, ganancia y variación del día al momento, sin teclear ningún precio (ver «Cotizaciones en línea»). |
 | **¿Me falta algún extracto?** | Cada cuenta dice hasta qué día está al día y, si el banco da el saldo, si falta un tramo entre dos importaciones. En Android, **recordatorios** locales por cuenta («Hace 30 días que no importas CaixaBank») que nunca muestran importes ni saldos en la pantalla de bloqueo. |
 
 Y además: copias de seguridad en JSON validadas campo a campo, restauración y borrado total. Si los datos guardados se corrompen, la app lo detecta y no los sobrescribe.
@@ -62,6 +62,17 @@ Exportas los movimientos como siempre y Cuadre reconoce el formato **por su cont
 - **En Android**, «Compartir → Cuadre» desde la app del banco importa el archivo sin buscarlo en Descargas.
 - **Sin duplicados**: reimportar un periodo que se solapa no duplica nada, y si el mismo extracto llega en dos formatos (el Excel y la Norma 43 de CaixaBank) se reconoce por cuenta, día e importe.
 - OFX, CAMT.053, `.ods`, PDF y Excel con contraseña se reconocen y la app explica qué exportar en su lugar.
+
+## Cotizaciones en línea (opcionales)
+
+Apagadas de serie y solo en la app de Android. Al activarlas, una pantalla explica qué se envía y a quién; sin aceptarla no se encienden (tampoco desde una copia de seguridad).
+
+- **Proveedor: [EODHD](https://eodhd.com/)**, con la clave de cada usuario (la gratuita da 20 peticiones al día). Precios de acciones y ETF de EE. UU. y Europa con 15-20 min de retraso, y valor liquidativo diario de los fondos. El cambio de divisas, del **Banco Central Europeo** (sin clave). Detrás de una interfaz (`QuoteProvider`, `src/core/market/types.ts`) para poder cambiar de proveedor sin tocar el resto.
+- **ISIN → cotización**: Cuadre busca el ISIN y elige un mercado en euros si existe (Xetra para valores europeos, Fráncfort para el resto, que abre hasta las 22:00), lo guarda y deja elegir otro, escribir el símbolo a mano o dejar un valor «sin precio automático». Sin cotización se usa el precio que pusiste a mano o el de tu última operación, avisando: nunca un precio inventado.
+- **Cuándo**: al abrir la app, al volver a ella y cada 15 min con ella delante (con el plan gratis, como mucho una vez por hora). Nunca en segundo plano. Fuera de horario, el último cierre con «mercado cerrado»; siempre a la vista de cuándo es cada precio y si está desactualizado. Ante 402, 429, sin conexión o tiempo agotado, espera escalonada y los últimos precios guardados.
+- **Qué sale del móvil**: ISIN, símbolos y monedas. Nunca importes, acciones, saldos ni movimientos: una prueba E2E compara las peticiones reales con la lista exacta permitida y otra comprueba que, apagadas, no hay ninguna.
+- **La clave nunca toca la parte web**: se pega en un cuadro nativo de Android, se cifra con AES-GCM y una llave del Android Keystore y solo la usa el plugin `MarketDataPlugin`, que construye las URL desde una lista cerrada (`MarketRequests.java`, con pruebas JUnit): solo `eodhd.com` y `data-api.ecb.europa.eu`, solo HTTPS, sin seguir redirecciones, con tiempo y tamaño acotados. EODHD solo admite la clave como parámetro de la URL: esa URL existe únicamente dentro del plugin (no se registra, no vuelve a la interfaz y, sin redirecciones, no puede acabar en otro sitio), y al BCE nunca se le manda. La parte web sigue con `connect-src 'self'`.
+- **Todo lo que llega se valida** con un esquema (números finitos y en rango, fechas reales, códigos con formato, textos limpios y acotados) y se pinta como texto: ni `innerHTML` ni `v-html`. Dinero con decimales exactos.
 
 ## Cómo está hecho
 
@@ -103,8 +114,12 @@ app/                  Vue 3 + TypeScript + Vite · Capacitor 8 (Android, target 
                       estado de las cuentas, recordatorios, datos de ejemplo
   src/core/import/    importadores: registro, Trade Republic, CaixaBank, Revolut, N26, Norma 43,
                       mapeo genérico; lectores de CSV, .xls y .xlsx (ZIP y XML propios)
-  src/native/         puente con Android: «Compartir → Cuadre» y recordatorios locales
-  native/android/     código nativo propio (plugin ShareIntent); harden_android.py lo copia a android/
+  src/core/market/    cotizaciones: proveedor EODHD, cambio del BCE, horarios de bolsa, valoración,
+                      cuándo refrescar, caché y ajustes (todo validado y probado sin red)
+  src/market.ts       servicio de cotizaciones: refresco, cuota, esperas tras errores, precios efectivos
+  src/native/         puente con Android: «Compartir → Cuadre», recordatorios y cotizaciones
+  native/android/     código nativo propio (plugins ShareIntent y MarketData, almacén de la clave y sus
+                      pruebas JUnit); harden_android.py lo copia a android/
   src/storage.ts      guardado local con escritura A/B (un corte a mitad no corrompe nada)
   src/store.ts        estado: mutaciones en serie, deshacer, detección de datos dañados
   src/views/          Resumen, Movimientos, Cartera, Renta, Ajustes
@@ -122,7 +137,8 @@ store/                icono, gráfico destacado y capturas de Play; CSV de ejemp
 
 ## Privacidad y seguridad
 
-- **Sin red**: no hay servidor, analítica ni SDK de terceros. CSP con `connect-src 'self'`, `object-src 'none'`, `base-uri 'none'`, `form-action 'none'` y `frame-src 'none'`. En la web publicada, además, `script-src 'self'` sin excepciones; en Android se mantiene `'unsafe-inline'` porque Capacitor puede inyectar su puente como script en línea. Las pruebas E2E fallan si la app o la web hacen cualquier petición externa.
+- **Sin red salvo lo opcional**: no hay servidor, analítica ni SDK de terceros. CSP con `connect-src 'self'`, `object-src 'none'`, `base-uri 'none'`, `form-action 'none'` y `frame-src 'none'`. En la web publicada, además, `script-src 'self'` sin excepciones; en Android se mantiene `'unsafe-inline'` porque Capacitor puede inyectar su puente como script en línea. Las pruebas E2E fallan si la app o la web hacen cualquier petición externa. Las cotizaciones en línea (opcionales) las pide solo el plugin nativo, a dos hosts fijos por HTTPS (ver «Cotizaciones en línea»).
+- **Red de Android endurecida**: `network_security_config.xml` sin tráfico en claro y solo con las autoridades de certificación del sistema (nada de CA instaladas por el usuario).
 - **La portada no tiene ni una línea de JavaScript**: su CSP no permite scripts ni conexiones, y una prueba lo comprueba.
 - **Almacenamiento privado** (`Directory.Data`) con escritura A/B y número de secuencia. Si una copia interna está dañada se carga la anterior y se avisa; si no se puede leer ninguna, la app bloquea las escrituras y ofrece restaurar o empezar de cero (nunca sobrescribe en silencio).
 - **Sin copias automáticas**: `allowBackup=false` y `dataExtractionRules` excluyen todo de la nube y de la transferencia entre móviles.
@@ -141,11 +157,11 @@ Requisitos: Node ≥ 22.18 (ejecuta TypeScript directamente) y, para Android, An
 cd app
 npm ci --ignore-scripts
 npm run dev              # http://localhost:5173 (en web, los datos van a IndexedDB)
-npm test                 # 304 pruebas unitarias (importadores, Excel, FIFO, Renta, copias, fuzz, rendimiento)
+npm test                 # 376 pruebas unitarias (importadores, Excel, FIFO, Renta, copias, cotizaciones, fuzz, rendimiento)
 npm run typecheck        # vue-tsc, también las pruebas y los scripts
 npm run build:site       # build de la app + web completa en ../site-dist
 npx playwright install chromium   # la primera vez y cada vez que suba Playwright
-npm run test:e2e         # 98 pruebas E2E en móvil (Pixel 7) y escritorio, sobre el build real
+npm run test:e2e         # 120 pruebas E2E en móvil (Pixel 7) y escritorio, sobre el build real
 ```
 
 Capturas e imágenes, siempre con los datos de ejemplo:
@@ -159,7 +175,7 @@ npx playwright test -c playwright.store.config.ts -g 1200x630        # solo la i
 
 | Workflow | Cuándo | Qué hace |
 |---|---|---|
-| `ci.yml` | push a `main`, PR | `npm audit`, tipos, pruebas unitarias, build de app y web, E2E en móvil y escritorio · APK de depuración y lint de Android, comprobando que el proyecto nativo sigue endurecido · **arranque en emulador Android 16**: instala el APK, espera a que la web esté lista y falla si hay cierres, ANR o errores de JS/CSP · actionlint y zizmor sobre los propios workflows |
+| `ci.yml` | push a `main`, PR | `npm audit`, tipos, pruebas unitarias, build de app y web, E2E en móvil y escritorio · APK de depuración, lint y pruebas JUnit de Android, comprobando que el proyecto nativo sigue endurecido · **arranque en emulador Android 16**: instala el APK, espera a que la web esté lista y falla si hay cierres, ANR o errores de JS/CSP · actionlint y zizmor sobre los propios workflows |
 | `pages.yml` | push a `main` | publica portada, política y app web en GitHub Pages |
 | `release.yml` | etiqueta `vX.Y.Z` | comprueba que la etiqueta coincide con la versión, genera el **AAB firmado**, verifica la firma y lo deja como artefacto |
 | `codeql.yml` | push, PR y semanal | análisis de seguridad de TypeScript y de los workflows |

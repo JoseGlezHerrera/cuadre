@@ -4,6 +4,7 @@ import { DEMO_ACCOUNT, DEMO_OWN_IBAN, DEMO_RULES, DEMO_SOURCE, demoPrices, demoT
 import { TR_ACCOUNT, TR_SOURCE, fromTrRow, type TrRow } from "./import/tr";
 import type { ImportParse } from "./import/types";
 import { DECIMAL_RE, big, cashDelta } from "./money";
+import { readMarketSettings } from "./market/settings";
 import { readAccountPrefs } from "./reminders";
 import {
   DEFAULT_SELL_FEE,
@@ -446,6 +447,8 @@ export function parseBackup(json: string): AppData {
     importProfiles,
     // Última importación y recordatorios de cada cuenta (las copias antiguas no los traen)
     accountPrefs: readAccountPrefs(raw.settings.accountPrefs),
+    // Cotizaciones en línea: apagadas salvo que la copia diga lo contrario y traiga el consentimiento
+    market: readMarketSettings(raw.settings.market),
   };
   return reclassifyAll({ ...emptyData(), transactions: transactions.sort(byTs), rules, prices, settings });
 }
