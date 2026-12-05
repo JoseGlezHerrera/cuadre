@@ -77,7 +77,7 @@ export type MarketRequest =
   | { endpoint: "eodhd.eod"; code: string; from: string; to: string }
   | { endpoint: "eodhd.search"; query: string; limit: number }
   | { endpoint: "eodhd.user" }
-  | { endpoint: "ecb.fx"; currencies: string[] };
+  | { endpoint: "ecb.fx"; currencies: string[]; last?: number };
 
 export interface MarketResponse {
   status: number;
@@ -121,6 +121,8 @@ export interface QuoteProvider {
   /** Precios de varios listados de una vez. Cada uno puede fallar por separado. */
   quotes(listings: readonly Pick<Listing, "code" | "type" | "currency">[], now: Date): Promise<QuoteResult>;
   account(): Promise<AccountInfo>;
+  /** Cierres diarios en una ventana que acaba hoy (nunca fechas tuyas): para el precio de un día pasado. */
+  history(listing: Pick<Listing, "code">, from: string, to: string): Promise<{ date: string; close: string }[]>;
   /** Cuántas llamadas de cuota gasta pedir estos precios (para no pasarse del límite diario). */
   cost(listings: readonly Pick<Listing, "code" | "type">[]): number;
 }

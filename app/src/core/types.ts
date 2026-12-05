@@ -1,5 +1,6 @@
 /** Tipos del dominio. Los importes se guardan como string decimal exacto ("-148.84"). */
 import { emptyMarketSettings, type MarketSettings } from "./market/types";
+import type { InvestmentPlan } from "./plans/plans";
 
 export type Kind = "gasto" | "ingreso" | "interno" | "inversion" | "otro";
 
@@ -125,6 +126,8 @@ export interface AppData {
   rules: Rule[];
   prices: PriceEntry[];
   settings: Settings;
+  /** Planes de inversión (sus compras estimadas van en `transactions`, con origen «plan»). */
+  plans: InvestmentPlan[];
 }
 
 export const emptyData = (): AppData => ({
@@ -141,4 +144,5 @@ export const emptyData = (): AppData => ({
     accountPrefs: [],
     market: emptyMarketSettings(),
   },
+  plans: [],
 });

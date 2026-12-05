@@ -69,7 +69,7 @@ export function pluginArgs(req: MarketRequest): { endpoint: string; args: Record
     case "eodhd.user":
       return { endpoint: req.endpoint, args: {} };
     case "ecb.fx":
-      return { endpoint: req.endpoint, args: { currencies: [...req.currencies] } };
+      return { endpoint: req.endpoint, args: req.last ? { currencies: [...req.currencies], last: req.last } : { currencies: [...req.currencies] } };
   }
 }
 

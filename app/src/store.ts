@@ -4,8 +4,10 @@ import { accountStatuses } from "./core/accounts";
 import * as ops from "./core/data";
 import { ImportError, MAX_FILE_BYTES, type InputFile } from "./core/import/bytes";
 import { parseWithProfile, type MappingSuggestion } from "./core/import/generic";
+import { deviceIsoDate } from "./core/market/dates";
 import { clearOverride, setMarketEnabled, setOverride } from "./core/market/settings";
 import type { Listing } from "./core/market/types";
+import * as plans from "./core/plans/plans";
 import { analyzeFile } from "./core/import/index";
 import type { BalanceBreak } from "./core/import/statement";
 import type { ImportParse, Table } from "./core/import/types";
@@ -65,6 +67,13 @@ function mutate<T>(fn: (current: AppData) => { next: AppData | null; result: T }
 }
 const commit = (op: (d: AppData) => AppData, undo?: string) => mutate((d) => ({ next: op(d), result: undefined }), undo);
 
+/** Identificador aleatorio corto (planes): 10 caracteres hexadecimales. */
+function randomId(): string {
+  const b = new Uint8Array(5);
+  crypto.getRandomValues(b);
+  return [...b].map((x) => x.toString(16).padStart(2, "0")).join("");
+}
+
 /** Deja que la interfaz pinte (p. ej. el indicador de carga) antes de un trabajo síncrono pesado. */
 const yieldToUi = () =>
   new Promise<void>((resolve) => {
@@ -91,6 +100,10 @@ export interface ImportReport {
   demoRemoved: boolean;
   from: string | null;
   to: string | null;
+  /** Compras estimadas de tus planes sustituidas por las reales del archivo. */
+  planReplaced: number;
+  /** Estimadas que no casan con nada del archivo (que cubría su fecha): para que decidas en Cartera. */
+  planDisputed: number;
 }
 
 /** Archivo que necesita que el usuario diga qué es cada columna. */
@@ -128,7 +141,13 @@ function commitImport(parsed: ImportParse, fileName: string, profile: ImportProf
     const imported = ops.importParsed(base, parsed);
     // Cuentas del archivo: importadas hoy (aunque no trajeran nada nuevo), así su recordatorio vuelve a contar
     const inFile = new Set(parsed.rows.map((r) => r.account));
-    const out = { ...imported, data: inFile.size ? recordImport(imported.data, inFile, new Date()) : imported.data };
+    // Planes: cada compra estimada que llega de verdad en el archivo se sustituye por la real (nunca ambas)
+    const ranges = [...inFile].map((account) => {
+      const ds = parsed.rows.filter((r) => r.account === account).map((r) => r.date).sort();
+      return { account, from: ds[0], to: ds[ds.length - 1] };
+    });
+    const rec = plans.reconcile(imported.data, ranges);
+    const out = { ...imported, data: inFile.size ? recordImport(rec.data, inFile, new Date()) : rec.data };
     // Conceptos desconocidos: solo los de movimientos nuevos que no han resultado ser traspasos entre tus cuentas
     const kindById = new Map(out.data.transactions.map((t) => [t.id, t.kind]));
     const fresh = parsed.rows.filter((r) => !before.has(r.id));
@@ -160,8 +179,10 @@ function commitImport(parsed: ImportParse, fileName: string, profile: ImportProf
       demoRemoved,
       from: dates[0] ?? null,
       to: dates[dates.length - 1] ?? null,
+      planReplaced: rec.replaced,
+      planDisputed: rec.disputed.length,
     };
-    const changed = out.inserted > 0 || demoRemoved || !!profile || out.ownIbansAdded.length > 0 || inFile.size > 0;
+    const changed = out.inserted > 0 || demoRemoved || !!profile || out.ownIbansAdded.length > 0 || inFile.size > 0 || rec.data !== imported.data;
     return { next: changed ? out.data : null, result: report };
   });
 }
@@ -255,6 +276,47 @@ export const store = {
   /** Cotizaciones en línea: encenderlas guarda cuándo viste qué se envía (sin eso no se encienden nunca). */
   setMarketEnabled(on: boolean) {
     return commit((d) => setMarketEnabled(d, on, new Date()));
+  },
+
+  // ---------- Planes de inversión ----------
+
+  createPlan(input: plans.PlanInput) {
+    const id = `plan-${randomId()}`;
+    return mutate((d) => ({ next: plans.createPlan(d, input, new Date(), id), result: id }));
+  },
+  editPlan(id: string, changes: { amount: string; day: number }) {
+    return commit((d) => plans.editPlan(d, id, changes, deviceIsoDate(new Date())));
+  },
+  pausePlan(id: string) {
+    return commit((d) => plans.pausePlan(d, id, deviceIsoDate(new Date())), "Plan en pausa");
+  },
+  resumePlan(id: string) {
+    return commit((d) => plans.resumePlan(d, id, deviceIsoDate(new Date())));
+  },
+  deletePlan(id: string) {
+    return commit((d) => plans.deletePlan(d, id, deviceIsoDate(new Date()), new Date()), "Plan borrado");
+  },
+  /**
+   * Apunta las compras estimadas (con el precio de su día) y da por hechas las que ya tienen compra real.
+   * Se recalcula dentro de la escritura: si otra cosa ya las apuntó, no se duplican.
+   */
+  applyPlanRuns(covered: readonly plans.PlanRun[], priced: readonly { run: plans.PlanRun; price: string; manual?: boolean }[]) {
+    return mutate((d) => {
+      const today = deviceIsoDate(new Date());
+      const fresh = plans.dueRuns(d, today);
+      const due = new Set(fresh.due.map((r) => plans.runTxId(r.planId, r.key)));
+      const stillCovered = covered.filter((r) => fresh.covered.some((c) => c.planId === r.planId && c.key === r.key));
+      const classOf = (isin: string) => d.transactions.find((t) => t.symbol === isin && t.op === "buy" && t.assetClass)?.assetClass ?? "";
+      const rows = priced
+        .filter((p) => due.has(plans.runTxId(p.run.planId, p.run.key)))
+        .map((p) => plans.estimateTx(p.run, p.price, { assetClass: classOf(p.run.isin), manual: p.manual }));
+      if (!rows.length && !stillCovered.length) return { next: null, result: 0 };
+      const next = ops.importRows(plans.closeRuns(d, stillCovered), rows).data;
+      return { next, result: rows.length };
+    });
+  },
+  resolvePlanDispute(planId: string, key: string, decision: "keep" | "drop" | { realTxId: string }) {
+    return commit((d) => plans.resolveDispute(d, planId, key, decision), decision === "keep" ? undefined : "Compra estimada quitada");
   },
 
   /** Cotización de un valor: un listado concreto, ninguna («sin precio automático») o la automática. */

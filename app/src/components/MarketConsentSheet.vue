@@ -34,8 +34,9 @@ async function accept() {
     <div class="block" data-testid="market-sent">
       <h3><Icon name="upload" :size="20" /> Lo que sale del móvil</h3>
       <ul>
-        <li>El <strong>ISIN</strong> de cada valor que tienes (por ejemplo, US67066G1040), para encontrar dónde cotiza.</li>
+        <li>El <strong>ISIN</strong> de cada valor que tienes o de tus planes (por ejemplo, US67066G1040), para encontrar dónde cotiza.</li>
         <li>Los <strong>símbolos</strong> (por ejemplo, NVD.F) y las <strong>monedas</strong> (USD), para pedir precios y el cambio.</li>
+        <li>Para las compras de tus planes, los cierres de las últimas semanas o del último año: nunca las fechas de tus compras.</li>
         <li>Tu <strong>clave de EODHD</strong>, solo a EODHD.</li>
       </ul>
     </div>

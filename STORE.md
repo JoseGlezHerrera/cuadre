@@ -48,6 +48,10 @@ Tus movimientos, en orden
 • Buscador, filtros y totales por día
 • Los traspasos entre tus propias cuentas no cuentan como gasto
 
+Tus planes de inversión, al día
+• «50 € al mes en tu ETF, el día 2»: Cuadre apunta cada compra solo, aunque no abras la app ese día
+• Al importar el CSV de tu bróker, la compra real sustituye a la estimada; lo que no casa, decides tú
+
 Tu cartera, al día (opcional)
 • Precios automáticos de tus acciones, ETF y fondos: valor, ganancia y variación del día sin teclear nada
 • Con 15-20 minutos de retraso, y «mercado cerrado» fuera de horario

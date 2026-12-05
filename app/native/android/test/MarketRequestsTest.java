@@ -92,6 +92,10 @@ public class MarketRequestsTest {
         MarketRequests.Built fx = MarketRequests.build("ecb.fx", args("currencies", Arrays.asList("USD", "GBP")));
         assertEquals("https://data-api.ecb.europa.eu/service/data/EXR/D.GBP+USD.EUR.SP00.A?lastNObservations=1&detail=dataonly&format=csvdata", fx.url);
         assertFalse(fx.needsKey);
+        // Serie que acaba hoy (cambio de un día pasado): solo un número de observaciones, nunca fechas
+        assertEquals(
+            "https://data-api.ecb.europa.eu/service/data/EXR/D.USD.EUR.SP00.A?lastNObservations=300&detail=dataonly&format=csvdata",
+            MarketRequests.build("ecb.fx", args("currencies", Collections.singletonList("USD"), "last", 300)).url);
     }
 
     @Test
@@ -155,6 +159,8 @@ public class MarketRequestsTest {
         rejected("ecb.fx", args("currencies", Collections.singletonList("XXX")));
         rejected("ecb.fx", args("currencies", Arrays.asList("USD", "USD")));
         rejected("ecb.fx", args("currencies", Collections.singletonList("usd")));
+        rejected("ecb.fx", args("currencies", Collections.singletonList("USD"), "last", 0));
+        rejected("ecb.fx", args("currencies", Collections.singletonList("USD"), "last", 301));
     }
 
     @Test

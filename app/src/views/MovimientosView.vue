@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
+import { isEstimated } from "../core/plans/plans";
 import EmptyState from "../components/EmptyState.vue";
 import Icon from "../components/Icon.vue";
 import Money from "../components/Money.vue";
@@ -41,6 +42,7 @@ const concept = (t: Tx) => {
   if (t.op === "sell") return `Venta de ${base}`;
   if (t.op === "subscription") return `${toEur(cashDelta(t)) < 0 ? "Reserva de IPO" : "Devolución de IPO"}: ${base}`;
   if (t.op === "buy") {
+    if (isEstimated(t)) return `Plan de inversión (estimada): ${base}`;
     if (/SAVINGS_PLAN/i.test(t.sourceType)) return `Plan de inversión: ${base}`;
     return t.recurring ? base : `Compra de ${base}`;
   }

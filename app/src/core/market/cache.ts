@@ -14,6 +14,21 @@ export interface ResolvedIsin {
   resolvedAt: string;
 }
 
+/** Cierres diarios de un listado (ventana que acaba el día en que se pidió). */
+export interface HistoryEntry {
+  code: string;
+  fetchedAt: string;
+  from: string;
+  bars: { date: string; close: string }[];
+}
+
+/** Serie del cambio del BCE de una moneda. */
+export interface FxSeries {
+  currency: string;
+  fetchedAt: string;
+  points: { date: string; perEur: string }[];
+}
+
 export interface MarketCache {
   version: 1;
   resolved: ResolvedIsin[];
@@ -24,6 +39,8 @@ export interface MarketCache {
   cooldown: Cooldown | null;
   lastError: { kind: MarketErrorKind; message: string; at: string } | null;
   lastRefresh: string | null;
+  history: HistoryEntry[];
+  fxHistory: FxSeries[];
 }
 
 export const emptyCache = (): MarketCache => ({
@@ -36,10 +53,15 @@ export const emptyCache = (): MarketCache => ({
   cooldown: null,
   lastError: null,
   lastRefresh: null,
+  history: [],
+  fxHistory: [],
 });
 
 const MAX_RESOLVED = 500;
 const MAX_QUOTES = 1000;
+export const MAX_HISTORY = 50;
+const MAX_BARS = 400;
+const MAX_POINTS = 300;
 const TYPES: ListingType[] = ["stock", "etf", "fund", "index", "other"];
 const KINDS: MarketErrorKind[] = [
   "unavailable", "no-key", "unauthorized", "quota", "forbidden", "not-found", "rate-limit", "timeout", "offline", "server", "bad-response",
@@ -97,6 +119,35 @@ function readCooldown(v: unknown): Cooldown | null {
   return { kind: v.kind as MarketErrorKind, until, attempt: intIn(v.attempt, 0, 50) ?? 0 };
 }
 
+function readHistory(v: unknown): HistoryEntry | null {
+  if (!isObj(v) || typeof v.code !== "string" || !CODE_RE.test(v.code)) return null;
+  const fetchedAt = isoDateTime(v.fetchedAt);
+  const from = isoDate(v.from);
+  if (!fetchedAt || !from || !Array.isArray(v.bars)) return null;
+  const bars = new Map<string, string>();
+  for (const b of v.bars.slice(-MAX_BARS)) {
+    if (!isObj(b)) continue;
+    const date = isoDate(b.date);
+    const close = positiveDecimal(b.close);
+    if (date && close) bars.set(date, close);
+  }
+  return { code: v.code, fetchedAt, from, bars: [...bars].map(([date, close]) => ({ date, close })).sort((a, b) => (a.date < b.date ? -1 : 1)) };
+}
+
+function readSeries(v: unknown): FxSeries | null {
+  if (!isObj(v) || typeof v.currency !== "string" || !CURRENCY_RE.test(v.currency)) return null;
+  const fetchedAt = isoDateTime(v.fetchedAt);
+  if (!fetchedAt || !Array.isArray(v.points)) return null;
+  const points = new Map<string, string>();
+  for (const p of v.points.slice(-MAX_POINTS)) {
+    if (!isObj(p)) continue;
+    const date = isoDate(p.date);
+    const perEur = positiveDecimal(p.perEur, 1_000_000);
+    if (date && perEur) points.set(date, perEur);
+  }
+  return { currency: v.currency, fetchedAt, points: [...points].map(([date, perEur]) => ({ date, perEur })).sort((a, b) => (a.date < b.date ? -1 : 1)) };
+}
+
 /** Caché guardada → validada. Lo que no cuadra se descarta (es una caché: se vuelve a pedir). */
 export function readCache(json: string): MarketCache {
   let raw: unknown;
@@ -139,6 +190,8 @@ export function readCache(json: string): MarketCache {
     cooldown: readCooldown(raw.cooldown),
     lastError: le && leAt && KINDS.includes(le.kind as MarketErrorKind) ? { kind: le.kind as MarketErrorKind, message: text(le.message, 300), at: leAt } : null,
     lastRefresh: isoDateTime(raw.lastRefresh),
+    history: (Array.isArray(raw.history) ? raw.history.slice(-MAX_HISTORY) : []).map(readHistory).filter((h): h is HistoryEntry => !!h),
+    fxHistory: (Array.isArray(raw.fxHistory) ? raw.fxHistory.slice(-30) : []).map(readSeries).filter((s): s is FxSeries => !!s),
   };
 }
 

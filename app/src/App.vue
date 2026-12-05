@@ -12,6 +12,7 @@ import Sheet from "./components/Sheet.vue";
 import Snackbar from "./components/Snackbar.vue";
 import { importFrom } from "./importFlow";
 import { market } from "./market";
+import { plans } from "./plans";
 import { reminders, remindersSupported } from "./native/reminders";
 import { listenForSharedFiles } from "./native/shareIntent";
 import { store } from "./store";
@@ -84,6 +85,7 @@ let resumeHandle: PluginListenerHandle | null = null;
 let stopReminders: (() => void) | null = null;
 let marketHandles: (PluginListenerHandle | null)[] = [];
 let stopMarketWatch: (() => void) | null = null;
+let stopPlansWatch: (() => void) | null = null;
 // Lo que decide qué precios pedir: encendido, valores elegidos a mano y posiciones abiertas
 const marketInputs = computed(() => {
   const m = store.data.value.settings.market;
@@ -125,10 +127,17 @@ onMounted(async () => {
   await market.init();
   market.start();
   stopMarketWatch = watch(marketInputs, () => void market.wake());
+  // Planes de inversión: apuntar lo que tocaba (también los días sin abrir la app) al abrir, al volver y
+  // tras cada cambio en tus planes, tus movimientos o las cotizaciones
+  void plans.process();
+  stopPlansWatch = watch(
+    () => [store.data.value.plans, store.data.value.transactions.length, market.enabled.value, market.keyState.value],
+    () => void plans.process(),
+  );
   if (Capacitor.isNativePlatform()) {
     marketHandles = [
       await CapApp.addListener("pause", () => market.pause()).catch(() => null),
-      await CapApp.addListener("resume", () => void market.resume()).catch(() => null),
+      await CapApp.addListener("resume", () => void market.resume().then(() => plans.process())).catch(() => null),
     ];
   }
   // Marca para la prueba de humo en emulador (CI); en release Capacitor no reenvía la consola
@@ -140,6 +149,7 @@ onBeforeUnmount(() => {
   resumeHandle?.remove();
   stopReminders?.();
   stopMarketWatch?.();
+  stopPlansWatch?.();
   for (const h of marketHandles) void h?.remove();
   market.stop();
 });

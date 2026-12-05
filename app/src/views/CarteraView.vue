@@ -5,10 +5,12 @@ import EmptyState from "../components/EmptyState.vue";
 import Icon from "../components/Icon.vue";
 import InstrumentSheet from "../components/InstrumentSheet.vue";
 import Money from "../components/Money.vue";
+import PlansSection from "../components/PlansSection.vue";
 import SellSheet from "../components/SellSheet.vue";
 import { ERROR_HELP, ago, exchangeName, fxText, nativeMoney, priceNote, whenText } from "../core/market/labels";
 import type { LivePrice } from "../core/market/valuation";
 import { big, type Big } from "../core/money";
+import { isEstimated } from "../core/plans/plans";
 import { portfolioView } from "../core/reports";
 import { harvestIdeas, simulate, type Simulation } from "../core/simulate";
 import { market } from "../market";
@@ -76,6 +78,13 @@ const quotes = computed(() => {
   return out;
 });
 const offerQuotes = computed(() => !on.value && market.supported && missing.value > 0 && !store.data.value.settings.market.consentAt);
+
+/** Compras estimadas de tus planes que siguen en cada posición (hasta que llegue el CSV con las reales). */
+const estimatedBySymbol = computed(() => {
+  const m = new Map<string, number>();
+  for (const t of store.data.value.transactions) if (isEstimated(t)) m.set(t.symbol, (m.get(t.symbol) ?? 0) + 1);
+  return m;
+});
 
 const instrumentFor = ref<string | null>(null);
 const instrumentName = computed(() => view.value.positions.find((p) => p.symbol === instrumentFor.value)?.name ?? "");
@@ -312,6 +321,11 @@ const sellSymbol = ref<string | null>(null);
             <Icon name="pin" :size="18" />
             <span class="ellipsis">{{ quoteLabel(liveOf(p.symbol)) }}</span>
           </button>
+          <p v-if="estimatedBySymbol.get(p.symbol)" class="muted xsmall" data-testid="position-estimated">
+            Incluye {{ estimatedBySymbol.get(p.symbol) }}
+            {{ estimatedBySymbol.get(p.symbol) === 1 ? "compra estimada" : "compras estimadas" }} de tu plan: se cuadrarán con tu
+            CSV.
+          </p>
           <dl class="pos-stats">
             <div><dt>Coste total</dt><dd><Money :value="p.cost" /></dd></div>
             <div><dt>Coste medio</dt><dd><Money :value="p.avgPrice" /></dd></div>
@@ -358,6 +372,8 @@ const sellSymbol = ref<string | null>(null);
       <Icon name="alert" :size="20" />
       <span>{{ w }}</span>
     </div>
+
+    <PlansSection />
 
     <SellSheet :symbol="sellSymbol" @close="sellSymbol = null" />
     <InstrumentSheet :isin="instrumentFor" :name="instrumentName" @close="instrumentFor = null" />
