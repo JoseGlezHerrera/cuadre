@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { emptyData } from "./core/types";
+import { emptyMarketSettings } from "./core/market/types";
 
 const files = new Map<string, string>();
 let failWrites = false;
@@ -30,7 +31,7 @@ vi.mock("@capacitor/filesystem", () => ({
 
 const withPrice = (n: number) => ({
   ...emptyData(),
-  settings: { ownIbans: [`ES${n}`], ownNames: [], reviewedAccounts: true, sellFee: "1", importProfiles: [], accountPrefs: [] },
+  settings: { ownIbans: [`ES${n}`], ownNames: [], reviewedAccounts: true, sellFee: "1", importProfiles: [], accountPrefs: [], market: emptyMarketSettings() },
 });
 
 describe("storage A/B", () => {

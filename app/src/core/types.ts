@@ -1,4 +1,6 @@
 /** Tipos del dominio. Los importes se guardan como string decimal exacto ("-148.84"). */
+import { emptyMarketSettings, type MarketSettings } from "./market/types";
+import type { InvestmentPlan } from "./plans/plans";
 
 export type Kind = "gasto" | "ingreso" | "interno" | "inversion" | "otro";
 
@@ -110,6 +112,8 @@ export interface Settings {
   sellFee: string; // comisión del bróker por venta, en € (TR: 1 €; 2 € con Direct Price)
   importProfiles: ImportProfile[];
   accountPrefs: AccountPref[];
+  /** Cotizaciones en línea (apagadas por defecto) y los valores que corregiste a mano. */
+  market: MarketSettings;
 }
 
 export const DEFAULT_SELL_FEE = "1";
@@ -122,6 +126,8 @@ export interface AppData {
   rules: Rule[];
   prices: PriceEntry[];
   settings: Settings;
+  /** Planes de inversión (sus compras estimadas van en `transactions`, con origen «plan»). */
+  plans: InvestmentPlan[];
 }
 
 export const emptyData = (): AppData => ({
@@ -129,5 +135,14 @@ export const emptyData = (): AppData => ({
   transactions: [],
   rules: [],
   prices: [],
-  settings: { ownIbans: [], ownNames: [], reviewedAccounts: false, sellFee: DEFAULT_SELL_FEE, importProfiles: [], accountPrefs: [] },
+  settings: {
+    ownIbans: [],
+    ownNames: [],
+    reviewedAccounts: false,
+    sellFee: DEFAULT_SELL_FEE,
+    importProfiles: [],
+    accountPrefs: [],
+    market: emptyMarketSettings(),
+  },
+  plans: [],
 });

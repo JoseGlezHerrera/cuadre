@@ -4,6 +4,8 @@ import { DEMO_ACCOUNT, DEMO_OWN_IBAN, DEMO_RULES, DEMO_SOURCE, demoPrices, demoT
 import { TR_ACCOUNT, TR_SOURCE, fromTrRow, type TrRow } from "./import/tr";
 import type { ImportParse } from "./import/types";
 import { DECIMAL_RE, big, cashDelta } from "./money";
+import { readMarketSettings } from "./market/settings";
+import { MANUAL_SOURCE, PLAN_SOURCE, readPlans } from "./plans/plans";
 import { readAccountPrefs } from "./reminders";
 import {
   DEFAULT_SELL_FEE,
@@ -94,7 +96,7 @@ function withTransferLinks(txs: Tx[]): Tx[] {
 
 // Extractos bancarios (todo menos Trade Republic y la demo): sus ids salen del contenido, y cada formato
 // de un mismo banco (el Excel y la Norma 43 de CaixaBank) usa campos distintos
-const isStatement = (t: Pick<RawTx, "source">) => t.source !== TR_SOURCE && t.source !== DEMO_SOURCE;
+const isStatement = (t: Pick<RawTx, "source">) => t.source !== TR_SOURCE && t.source !== DEMO_SOURCE && t.source !== PLAN_SOURCE && t.source !== MANUAL_SOURCE;
 const statementKey = (t: RawTx) => `${t.account}\u0001${t.date}\u0001${cashDelta(t).toFixed()}`;
 
 /**
@@ -446,8 +448,12 @@ export function parseBackup(json: string): AppData {
     importProfiles,
     // Última importación y recordatorios de cada cuenta (las copias antiguas no los traen)
     accountPrefs: readAccountPrefs(raw.settings.accountPrefs),
+    // Cotizaciones en línea: apagadas salvo que la copia diga lo contrario y traiga el consentimiento
+    market: readMarketSettings(raw.settings.market),
   };
-  return reclassifyAll({ ...emptyData(), transactions: transactions.sort(byTs), rules, prices, settings });
+  // Planes de inversión (las copias anteriores no los traen); sus compras estimadas ya van en transactions
+  const plans = readPlans(raw.plans);
+  return reclassifyAll({ ...emptyData(), transactions: transactions.sort(byTs), rules, prices, settings, plans });
 }
 
 export function serializeBackup(data: AppData): string {
@@ -468,7 +474,7 @@ export function loadDemo(data: AppData, today = new Date()): AppData {
     reviewedAccounts: true,
   };
   const rules = [...data.rules.filter((r) => !DEMO_RULES.some((d) => d.pattern === r.pattern)), ...DEMO_RULES];
-  const base: AppData = { ...emptyData(), settings, rules };
+  const base: AppData = { ...emptyData(), settings, rules, plans: data.plans };
   return { ...importRows(base, demoTransactions(today)).data, prices: demoPrices(today) };
 }
 

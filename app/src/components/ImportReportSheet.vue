@@ -45,6 +45,29 @@ function goMovements() {
         </li>
       </ul>
 
+      <div v-if="r.planReplaced" class="notice info" data-testid="import-plans">
+        <Icon name="check" :size="20" />
+        <span>
+          {{ r.planReplaced === 1 ? "1 compra estimada de tus planes se ha sustituido" : `${r.planReplaced} compras estimadas de tus planes se han sustituido` }}
+          por la real.
+        </span>
+      </div>
+      <div v-if="r.planDisputed" class="notice" data-testid="import-plans-disputed">
+        <Icon name="alert" :size="20" />
+        <span>
+          {{ r.planDisputed === 1 ? "1 compra estimada de tus planes no aparece" : `${r.planDisputed} compras estimadas de tus planes no aparecen` }}
+          en este archivo. Revísalo en Cartera, Planes de inversión.
+        </span>
+      </div>
+
+      <div v-if="r.manualUnmatched" class="notice" data-testid="import-manual-unmatched">
+        <Icon name="info" :size="20" />
+        <span>
+          {{ r.manualUnmatched === 1 ? "Una compra que apuntaste a mano no aparece" : `${r.manualUnmatched} compras que apuntaste a mano no aparecen` }}
+          en este archivo: sigue como estimada. Si no la hiciste, quítala en Movimientos.
+        </span>
+      </div>
+
       <div v-if="r.demoRemoved" class="notice">
         <Icon name="info" :size="20" />
         <span>Se han quitado los datos de ejemplo para que no se mezclen con los tuyos.</span>
