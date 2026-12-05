@@ -1,0 +1,10 @@
+# Botón «Sponsor» del repositorio. Formato: https://docs.github.com/es/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/displaying-a-sponsor-button-in-your-repository
+#
+# TODO(tips): descomenta las plataformas que uses y pon tu usuario o tu enlace. Mientras todo esté
+# comentado, GitHub no muestra el botón.
+#
+# github: [JoseGlezHerrera]            # GitHub Sponsors (necesitas tener el perfil de Sponsors activo)
+# ko_fi: TU_USUARIO                    # https://ko-fi.com/TU_USUARIO
+# buy_me_a_coffee: TU_USUARIO          # https://buymeacoffee.com/TU_USUARIO
+# liberapay: TU_USUARIO                # https://liberapay.com/TU_USUARIO
+# custom: ["https://www.paypal.me/TU_USUARIO"]
