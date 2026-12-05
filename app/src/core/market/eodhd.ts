@@ -316,6 +316,11 @@ export function createEodhd(transport: MarketTransport): QuoteProvider {
       return parseUser(await call({ endpoint: "eodhd.user" }));
     },
 
+    async history(listing, from, to) {
+      if (!CODE_RE.test(listing.code)) throw new MarketError("bad-response", "Símbolo no válido");
+      return parseEod(await call({ endpoint: "eodhd.eod", code: listing.code, from, to }), 1000);
+    },
+
     cost(listings) {
       return listings.filter((l) => CODE_RE.test(l.code)).length;
     },

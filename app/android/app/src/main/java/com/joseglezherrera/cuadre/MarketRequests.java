@@ -34,6 +34,8 @@ final class MarketRequests {
     static final Pattern KEY = Pattern.compile("^[A-Za-z0-9._-]{8,128}$");
     static final int MAX_CODES = 15;
     static final int MAX_LIMIT = 50;
+    /** Observaciones del BCE: la última o una serie que acaba hoy (para el cambio de un día pasado). */
+    static final int MAX_OBSERVATIONS = 300;
 
     /** Las que publica el BCE frente al euro. */
     static final Set<String> ECB_CURRENCIES = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
@@ -122,9 +124,12 @@ final class MarketRequests {
                     if (c == null || !ECB_CURRENCIES.contains(c)) throw new IllegalArgumentException("moneda");
                 }
                 Collections.sort(sorted);
+                Integer last = args.integer("last");
+                if (last == null) last = 1;
+                if (last < 1 || last > MAX_OBSERVATIONS) throw new IllegalArgumentException("last");
                 return new Built(
                     ECB_HOST,
-                    "/service/data/EXR/D." + join("+", sorted) + ".EUR.SP00.A?lastNObservations=1&detail=dataonly&format=csvdata",
+                    "/service/data/EXR/D." + join("+", sorted) + ".EUR.SP00.A?lastNObservations=" + last + "&detail=dataonly&format=csvdata",
                     false,
                     "text/csv");
             }

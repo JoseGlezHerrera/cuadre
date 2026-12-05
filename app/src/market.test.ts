@@ -148,11 +148,14 @@ function expectOnlyPublicData(calls: MarketRequest[], d: AppData) {
         expect(c.currencies.every((x) => ECB_CURRENCIES.includes(x))).toBe(true);
         break;
     }
-    // «limit» es una constante del protocolo (no sale de tus datos): se comprueba aparte
+    // «limit» y «last» son constantes del protocolo (no salen de tus datos): se comprueban aparte
     if (c.endpoint === "eodhd.search") expect([20, 50]).toContain(c.limit);
-    const { endpoint: _e, ...args } = c as MarketRequest & { limit?: number };
+    if (c.endpoint === "ecb.fx") expect([undefined, 30, 300]).toContain(c.last);
+    const { endpoint: _e, ...args } = c as MarketRequest & { limit?: number; last?: number };
     delete args.limit;
-    const tokens = new Set(JSON.stringify(args).split(/[^A-Za-z0-9.@_-]+/).filter(Boolean));
+    delete args.last;
+    // Solo los valores (los nombres de los campos, como «from», son del protocolo)
+    const tokens = new Set(JSON.stringify(Object.values(args)).split(/[^A-Za-z0-9.@_-]+/).filter(Boolean));
     for (const s of secretsOf(d)) {
       for (const tok of s.split(/[^A-Za-z0-9.@_-]+/).filter((x) => x.length > 0)) {
         if (/^\d+(\.\d+)?$/.test(tok) || tok.length > 3) expect(tokens.has(tok), `«${tok}» no debería salir en ${JSON.stringify(c)}`).toBe(false);
@@ -386,5 +389,78 @@ describe("cotizaciones en línea: precios de la cartera", () => {
     s.disk.file = '{"version":1,"quotes":[{"code":"ACM.F","price":"1e999"}]';
     await s.m.init();
     expect(s.m.cache.value.quotes).toEqual([]);
+  });
+});
+
+describe("precio de un día (compras de los planes)", () => {
+  const SERIES = "CURRENCY,CURRENCY_DENOM,TIME_PERIOD,OBS_VALUE\nUSD,EUR,2026-10-30,1.20\nUSD,EUR,2026-11-02,1.25\nUSD,EUR,2026-12-03,1.30";
+  const BARS: Record<string, { date: string; close: number }[]> = {
+    "ACM.F": [
+      { date: "2026-11-02", close: 38 },
+      { date: "2026-12-01", close: 40 },
+    ],
+    "NUEV.US": [{ date: "2026-11-02", close: 60 }],
+  };
+  const handler = defaultHandler({
+    "eodhd.eod": (req) => (req.endpoint === "eodhd.eod" ? ok(BARS[req.code] ?? []) : { status: 404, body: "" }),
+    "ecb.fx": (req) => ok(req.endpoint === "ecb.fx" && req.last ? SERIES : ECB_CSV),
+  });
+
+  it("cierres en una ventana que acaba hoy y cambio del BCE en serie: nunca se envían las fechas de tus compras", async () => {
+    const s = setup({ handler });
+    await s.m.init();
+    await s.m.refresh();
+    s.calls.length = 0;
+    const got = await s.m.pricesOn([
+      { isin: ACME, date: "2026-11-02" },
+      { isin: ACME, date: "2026-12-02" },
+      { isin: NUEVA, date: "2026-11-02" },
+    ]);
+    expect(got.get(`${ACME}|2026-11-02`)).toMatchObject({ priceEur: "38", date: "2026-11-02", source: "close" });
+    // El 2 de diciembre no hay cierre en la serie: el anterior más cercano (1 dic)
+    expect(got.get(`${ACME}|2026-12-02`)).toMatchObject({ priceEur: "40", date: "2026-12-01" });
+    // 60 $ al cambio del 2 de noviembre (1,25) = 48 €
+    expect(got.get(`${NUEVA}|2026-11-02`)).toMatchObject({ priceEur: "48", currency: "USD", nativePrice: "60" });
+    expect(s.calls).toEqual([
+      { endpoint: "eodhd.eod", code: "ACM.F", from: "2026-10-25", to: "2026-12-04" },
+      { endpoint: "eodhd.eod", code: "NUEV.US", from: "2026-10-25", to: "2026-12-04" },
+      { endpoint: "ecb.fx", currencies: ["USD"], last: 30 },
+    ]);
+    expect(JSON.stringify(s.calls)).not.toMatch(/2026-11-02|2026-12-02/);
+    expectOnlyPublicData(s.calls, s.data);
+    // Otra vez el mismo día: de la caché, sin peticiones
+    s.calls.length = 0;
+    await s.m.pricesOn([{ isin: ACME, date: "2026-11-02" }]);
+    expect(s.calls).toEqual([]);
+  });
+
+  it("una compra de hace meses: ventana de un año y 300 observaciones del BCE", async () => {
+    const s = setup({ handler });
+    await s.m.init();
+    await s.m.refresh();
+    s.calls.length = 0;
+    await s.m.pricesOn([{ isin: NUEVA, date: "2026-03-02" }]);
+    expect(s.calls[0]).toEqual({ endpoint: "eodhd.eod", code: "NUEV.US", from: "2025-11-29", to: "2026-12-04" });
+  });
+
+  it("hoy, con la bolsa abierta: el precio en bolsa de hoy, sin pedir cierres", async () => {
+    const s = setup({ handler });
+    await s.m.init();
+    await s.m.refresh();
+    s.calls.length = 0;
+    const got = await s.m.pricesOn([{ isin: ACME, date: "2026-12-04" }]);
+    expect(got.get(`${ACME}|2026-12-04`)).toMatchObject({ priceEur: "40.5", source: "live" });
+    expect(s.calls).toEqual([]);
+  });
+
+  it("apagadas o sin clave: ni una petición, y sin precio (la compra espera)", async () => {
+    const off = setup({ data: baseData(), handler });
+    await off.m.init();
+    expect((await off.m.pricesOn([{ isin: ACME, date: "2026-11-02" }])).size).toBe(0);
+    expect(off.calls).toEqual([]);
+    const nokey = setup({ hasKey: false, handler });
+    await nokey.m.init();
+    expect((await nokey.m.pricesOn([{ isin: ACME, date: "2026-11-02" }])).size).toBe(0);
+    expect(nokey.calls).toEqual([]);
   });
 });

@@ -42,6 +42,7 @@
 | **¿Y si vendo hoy?** | Lo que entraría en tu cuenta y el beneficio neto, con la comisión del bróker, el coste por **FIFO** y el **IRPF del ahorro** (tramos del 19 al 30 % sobre lo ya realizado en el año). El precio para no perder, el necesario para ganar X € netos y aviso de la regla de los 2 meses. |
 | **¿Cuánto pagaré en la Renta?** | Intereses, dividendos y ganancias o pérdidas por FIFO, con la **cuota estimada**, el tipo marginal y dónde empieza el siguiente tramo. |
 | **¿Cómo va mi cartera?** | Lotes FIFO, coste con comisiones, ganancia latente y realizada, reparto y rentabilidad anual (XIRR, con un año de historia o más). En Android, **precios automáticos** opcionales: valor, ganancia y variación del día al momento, sin teclear ningún precio (ver «Cotizaciones en línea»). |
+| **¿Y mi plan de inversión?** | «50 € al mes en tu ETF, el día 2»: lo configuras una vez y Cuadre apunta cada compra solo, aunque no abras la app ese día, como **estimada** y con el precio de ese día. Al importar el CSV del bróker la real la sustituye (nunca las dos) y lo que no casa te lo enseña para que decidas. Pausar, editar o borrar un plan no toca lo ya apuntado. |
 | **¿Me falta algún extracto?** | Cada cuenta dice hasta qué día está al día y, si el banco da el saldo, si falta un tramo entre dos importaciones. En Android, **recordatorios** locales por cuenta («Hace 30 días que no importas CaixaBank») que nunca muestran importes ni saldos en la pantalla de bloqueo. |
 
 Y además: copias de seguridad en JSON validadas campo a campo, restauración y borrado total. Si los datos guardados se corrompen, la app lo detecta y no los sobrescribe.
@@ -73,6 +74,14 @@ Apagadas de serie y solo en la app de Android. Al activarlas, una pantalla expli
 - **Qué sale del móvil**: ISIN, símbolos y monedas. Nunca importes, acciones, saldos ni movimientos: una prueba E2E compara las peticiones reales con la lista exacta permitida y otra comprueba que, apagadas, no hay ninguna.
 - **La clave nunca toca la parte web**: se pega en un cuadro nativo de Android, se cifra con AES-GCM y una llave del Android Keystore y solo la usa el plugin `MarketDataPlugin`, que construye las URL desde una lista cerrada (`MarketRequests.java`, con pruebas JUnit): solo `eodhd.com` y `data-api.ecb.europa.eu`, solo HTTPS, sin seguir redirecciones, con tiempo y tamaño acotados. EODHD solo admite la clave como parámetro de la URL: esa URL existe únicamente dentro del plugin (no se registra, no vuelve a la interfaz y, sin redirecciones, no puede acabar en otro sitio), y al BCE nunca se le manda. La parte web sigue con `connect-src 'self'`.
 - **Todo lo que llega se valida** con un esquema (números finitos y en rango, fechas reales, códigos con formato, textos limpios y acotados) y se pinta como texto: ni `innerHTML` ni `v-html`. Dinero con decimales exactos.
+
+## Planes de inversión
+
+- **Calendario**: el día elegido o, en meses más cortos, el último; si cae en fin de semana o festivo (los de TARGET2 más el 24 y el 31 de diciembre), el siguiente día hábil, como el bróker. Todo con fechas de calendario: el cambio de hora no adelanta ni pierde ninguna compra.
+- **Recuperación sin duplicados**: al abrir la app, al volver a ella y tras cada cambio se apunta lo que tocaba desde la última vez. Cada compra tiene un identificador fijo (`plan:<id>:<fecha programada>`), así que repetir el cálculo, procesar dos veces a la vez o importar dos veces no duplica nada.
+- **Precio de ese día**: con las cotizaciones en línea, el cierre de ese día (o el anterior más cercano si su bolsa no abrió) y, si no cotiza en euros, el cambio del BCE de ese día. Para no revelar las fechas de tus compras se pide una ventana que acaba hoy (40 días, o un año si hace falta) y la serie del BCE como «últimas N observaciones». Sin precio de ese día la compra espera y puedes ponerlo tú; nunca se inventa.
+- **Cuadre con el CSV**: una compra real del mismo valor e importe a ±5 días sustituye a la estimada. Si el archivo cubría su fecha y no hay ninguna, te la enseña: mantenerla, quitarla (no se volverá a apuntar) o decir cuál es la real. Si importas antes de que la app la apunte, no se estima nada.
+- **Pausar, editar y borrar**: un plan guarda tramos con su importe y su día. Pausar cierra el tramo, reanudar abre otro desde hoy y editar cuenta desde hoy; borrar deja de apuntar y conserva lo apuntado. Las compras estimadas van con tus datos y en la copia de seguridad.
 
 ## Cómo está hecho
 
@@ -116,7 +125,9 @@ app/                  Vue 3 + TypeScript + Vite · Capacitor 8 (Android, target 
                       mapeo genérico; lectores de CSV, .xls y .xlsx (ZIP y XML propios)
   src/core/market/    cotizaciones: proveedor EODHD, cambio del BCE, horarios de bolsa, valoración,
                       cuándo refrescar, caché y ajustes (todo validado y probado sin red)
+  src/core/plans/     planes de inversión: calendario (festivos, días 29-31), ejecuciones, estimadas y cuadre
   src/market.ts       servicio de cotizaciones: refresco, cuota, esperas tras errores, precios efectivos
+  src/plans.ts        planes en marcha: apunta lo que toca con el precio de su día
   src/native/         puente con Android: «Compartir → Cuadre», recordatorios y cotizaciones
   native/android/     código nativo propio (plugins ShareIntent y MarketData, almacén de la clave y sus
                       pruebas JUnit); harden_android.py lo copia a android/
@@ -157,11 +168,11 @@ Requisitos: Node ≥ 22.18 (ejecuta TypeScript directamente) y, para Android, An
 cd app
 npm ci --ignore-scripts
 npm run dev              # http://localhost:5173 (en web, los datos van a IndexedDB)
-npm test                 # 376 pruebas unitarias (importadores, Excel, FIFO, Renta, copias, cotizaciones, fuzz, rendimiento)
+npm test                 # 402 pruebas unitarias (importadores, Excel, FIFO, Renta, copias, cotizaciones, planes, fuzz, rendimiento)
 npm run typecheck        # vue-tsc, también las pruebas y los scripts
 npm run build:site       # build de la app + web completa en ../site-dist
 npx playwright install chromium   # la primera vez y cada vez que suba Playwright
-npm run test:e2e         # 120 pruebas E2E en móvil (Pixel 7) y escritorio, sobre el build real
+npm run test:e2e         # 130 pruebas E2E en móvil (Pixel 7) y escritorio, sobre el build real
 ```
 
 Capturas e imágenes, siempre con los datos de ejemplo:
