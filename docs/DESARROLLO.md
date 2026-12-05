@@ -1,0 +1,204 @@
+# Cuadre para desarrolladores
+
+Todo lo técnico de Cuadre: cómo está hecha, cómo se prueba y cómo se publica. La presentación para usuarios está en el [README](../README.md); si quieres colaborar, lee también [CONTRIBUTING.md](../CONTRIBUTING.md).
+
+<p>
+  <a href="https://github.com/JoseGlezHerrera/cuadre/actions/workflows/ci.yml"><img src="https://github.com/JoseGlezHerrera/cuadre/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+  <a href="https://github.com/JoseGlezHerrera/cuadre/actions/workflows/codeql.yml"><img src="https://github.com/JoseGlezHerrera/cuadre/actions/workflows/codeql.yml/badge.svg" alt="CodeQL" /></a>
+  <a href="https://joseglezherrera.github.io/cuadre/"><img src="https://github.com/JoseGlezHerrera/cuadre/actions/workflows/pages.yml/badge.svg" alt="Pages" /></a>
+</p>
+
+[Web](https://joseglezherrera.github.io/cuadre/) · [App en el navegador](https://joseglezherrera.github.io/cuadre/app/) · [Privacidad](../PRIVACY.md) · [Seguridad](../SECURITY.md) · [Ficha de Google Play](../STORE.md)
+
+- [Bancos y formatos](#bancos-y-formatos)
+- [Cómo está hecho](#cómo-está-hecho)
+- [Privacidad y seguridad](#privacidad-y-seguridad)
+- [Desarrollo](#desarrollo)
+- [CI/CD (GitHub Actions)](#cicd-github-actions)
+- [Android](#android)
+- [Decisiones técnicas](#decisiones-técnicas)
+- [Limitaciones conocidas](#limitaciones-conocidas)
+
+## Bancos y formatos
+
+Exportas los movimientos como siempre y Cuadre reconoce el formato **por su contenido**, no por la extensión. Sin conectar tu cuenta ni dar contraseñas.
+
+| Banco | Qué descargas | Qué hace Cuadre |
+|---|---|---|
+| **Trade Republic** | CSV de transacciones | Compras, ventas, dividendos e intereses con sus impuestos, y cada pago con tarjeta |
+| **CaixaBank e imagin** | Excel (`.xls`) o CSV de movimientos | Reconoce el IBAN del extracto y marca solos los traspasos entre tus cuentas |
+| **Revolut** | Extracto en CSV | Solo lo completado, comisión aparte, una cuenta por producto; lo que no es EUR se avisa |
+| **N26** | CSV de la web (formato nuevo y antiguo) | Cada Space como una cuenta; el IBAN de la otra parte detecta tus traspasos |
+| **Cualquier banco español** | Norma 43 (cuaderno 43 de la AEB) | Varias cuentas por archivo; comprueba saldo inicial + movimientos = saldo final |
+| **Cualquier otro** | CSV o Excel (`.xlsx`, `.xls`) | La primera vez dices qué columna es qué; el formato se recuerda |
+
+- **En Android**, «Compartir → Cuadre» desde la app del banco importa el archivo sin buscarlo en Descargas.
+- **Sin duplicados**: reimportar un periodo que se solapa no duplica nada, y si el mismo extracto llega en dos formatos (el Excel y la Norma 43 de CaixaBank) se reconoce por cuenta, día e importe.
+- OFX, CAMT.053, `.ods`, PDF y Excel con contraseña se reconocen y la app explica qué exportar en su lugar.
+
+## Cómo está hecho
+
+Vue 3 + TypeScript + Vite, empaquetada para Android con Capacitor 8 (API 36). Importes con `big.js` (decimales exactos). Sin backend: todo el núcleo es TypeScript puro y probado.
+
+Todo archivo entra por el mismo sitio (`src/core/import/index.ts`), lo elijas con «Importar» o llegue por «Compartir», y acaba en un **modelo canónico** con el que trabajan todas las pantallas:
+
+```mermaid
+flowchart LR
+  F["Archivo del banco"] --> Q{"¿Qué es?<br/>(por su contenido)"}
+  Q -->|Norma 43| N43["n43.ts"]
+  Q -->|Excel| XL["xls.ts · xlsx.ts<br/>lectores propios"]
+  Q -->|Texto| CSV["csv.ts<br/>UTF-8, UTF-16, Windows-1252"]
+  XL --> T["Tabla"]
+  CSV --> T
+  T --> P{"¿Formato conocido?"}
+  P -->|Perfil guardado| M["Mapeo recordado"]
+  P -->|Banco conocido| K["Presets<br/>TR · CaixaBank · Revolut · N26"]
+  P -->|Desconocido| G["Mapeo de columnas<br/>con vista previa"]
+  N43 --> C[("Modelo canónico")]
+  M --> C
+  K --> C
+  G --> C
+  C --> D["Sin duplicados<br/>id estable + cuenta, día e importe"]
+  D --> V["Resumen · Movimientos · Cartera · Renta · Tus cuentas"]
+```
+
+- **Modelo canónico** (`src/core/types.ts`): cada movimiento tiene cuenta, origen y una operación normalizada (`card`, `transfer_in`, `direct_debit`, `interest`, `withholding`, `buy`, `sell`...), venga del banco que venga. Las copias de la versión anterior (solo Trade Republic) se migran al cargarlas.
+- **Categorías automáticas** (`src/core/categorize.ts`): por el código MCC del comercio y por palabras clave; lo que corriges a mano se puede guardar como regla para lo que importes después.
+- **Norma 43** (`n43.ts`): posiciones del cuaderno 43 de AEB/CECA/UNACC (junio de 2012). Reconstruye el IBAN con sus dígitos de control, deduce la operación del concepto común y comprueba los totales del registro 33; si no cuadra, importa pero avisa y no da saldos.
+- **Excel sin dependencias**: el lector de `.xls` (CFB/BIFF) y el de `.xlsx` (`zip.ts`, `xml.ts`, `xlsx.ts`) son propios y se cargan solo al abrir un Excel. Leen valores, nunca evalúan fórmulas. El de `.xlsx` usa el `DecompressionStream` del navegador, corta las bombas ZIP mientras descomprime, comprueba el CRC, rechaza ZIP cifrados y ZIP64 y no admite `<!DOCTYPE>`. No usa SheetJS: el paquete de npm lleva años sin actualizarse y tiene vulnerabilidades conocidas.
+- **Añadir un banco** que exporta una tabla (BBVA, Santander, ING...): un `Preset` como `caixabank.ts`. Los pasos están en [CONTRIBUTING.md](../CONTRIBUTING.md#añadir-un-banco).
+
+<details>
+<summary><b>Estructura del repositorio</b></summary>
+
+```
+app/                  Vue 3 + TypeScript + Vite · Capacitor 8 (Android, target API 36)
+  src/core/           lógica pura y probada: categorías, FIFO, XIRR, Renta, simulador, informes,
+                      estado de las cuentas, recordatorios, datos de ejemplo
+  src/core/import/    importadores: registro, Trade Republic, CaixaBank, Revolut, N26, Norma 43,
+                      mapeo genérico; lectores de CSV, .xls y .xlsx (ZIP y XML propios)
+  src/native/         puente con Android: «Compartir → Cuadre» y recordatorios locales
+  native/android/     código nativo propio (plugin ShareIntent); harden_android.py lo copia a android/
+  src/storage.ts      guardado local con escritura A/B (un corte a mitad no corrompe nada)
+  src/store.ts        estado: mutaciones en serie, deshacer, detección de datos dañados
+  src/views/          Resumen, Movimientos, Cartera, Renta, Ajustes
+  src/styles/         tokens de diseño (paleta canaria), fuentes empaquetadas (OFL)
+  e2e/                Playwright: flujos, accesibilidad (axe), modo adversario, detector de desbordes, web
+  scripts/            build-site.ts, store-screenshots.spec.ts, readme-screenshots.spec.ts, og.html,
+                      harden_android.py, make_icons.py, make_web_images.py, make_import_fixtures.py,
+                      smoke-android.sh
+  android/            proyecto nativo (generado por Capacitor y endurecido)
+docs/                 esta guía e imágenes del README (docs/assets)
+site/                 portada de GitHub Pages (HTML y CSS estáticos, sin JavaScript)
+store/                icono, gráfico destacado y capturas de Play; CSV de ejemplo para revisores
+.github/              CI, Pages, Release, CodeQL, Dependabot y FUNDING.yml (botón «Sponsor»)
+```
+
+</details>
+
+## Privacidad y seguridad
+
+- **Sin red**: no hay servidor, analítica ni SDK de terceros. CSP con `connect-src 'self'`, `object-src 'none'`, `base-uri 'none'`, `form-action 'none'` y `frame-src 'none'`. En la web publicada, además, `script-src 'self'` sin excepciones; en Android se mantiene `'unsafe-inline'` porque Capacitor puede inyectar su puente como script en línea. Las pruebas E2E fallan si la app o la web hacen cualquier petición externa.
+- **La portada no tiene ni una línea de JavaScript**: su CSP no permite scripts ni conexiones, y una prueba lo comprueba.
+- **Almacenamiento privado** (`Directory.Data`) con escritura A/B y número de secuencia. Si una copia interna está dañada se carga la anterior y se avisa; si no se puede leer ninguna, la app bloquea las escrituras y ofrece restaurar o empezar de cero (nunca sobrescribe en silencio).
+- **Sin copias automáticas**: `allowBackup=false` y `dataExtractionRules` excluyen todo de la nube y de la transferencia entre móviles.
+- **Recordatorios sin alarmas exactas**: se quitan del manifiesto `SCHEDULE_EXACT_ALARM` y `WAKE_LOCK`, que declara el plugin de notificaciones y no hacen falta; quedan `POST_NOTIFICATIONS` (pedido en contexto, al activar un aviso) y `RECEIVE_BOOT_COMPLETED` (el plugin reprograma los avisos al reiniciar el móvil; además, la app los recalcula cada vez que se abre). Canal y aviso con visibilidad privada en la pantalla de bloqueo.
+- **Entrada no fiable**: CSV, Excel, archivos compartidos y copias validados campo a campo, con límites de tamaño y sin caracteres de control ni bidi. Los lectores de Excel comprueban cada desplazamiento, detectan cadenas de sectores en bucle y acotan la memoria; se prueban con cientos de archivos corrompidos al azar. Los importes con separadores incoherentes se rechazan con su motivo en vez de leerse mal. Probado contra XSS, contaminación de prototipos, archivos hostiles, valores extremos, fallos de almacenamiento y carreras.
+- **Sin `v-html`**: la política de privacidad se pinta con un parser propio que solo admite enlaces `https:` y `mailto:`.
+- **Clickjacking**: la app se niega a pintarse dentro de un iframe (GitHub Pages no permite enviar `X-Frame-Options`).
+- WebView sin depuración remota en release, `usesCleartextTraffic=false` y `FileProvider` limitado a la caché (la copia exportada se borra a los 60 s). El plugin «Compartir» solo acepta `content://` de otra app, como mucho 10 MB, y no pide permisos de almacenamiento.
+- `npm audit --omit=dev`: 0 vulnerabilidades. Entre las herramientas de desarrollo hay una baja en `minimatch` (la trae `@capacitor/cli` a través de `rimraf` y `glob`), que no va dentro de la app y se arregla con `npm audit fix`. Para informar de un fallo: [SECURITY.md](../SECURITY.md).
+
+## Desarrollo
+
+Requisitos: Node ≥ 22.18 (ejecuta TypeScript directamente) y, para Android, Android Studio con JDK 21 y el SDK 36.
+
+```bash
+cd app
+npm ci --ignore-scripts
+npm run dev              # http://localhost:5173 (en web, los datos van a IndexedDB)
+npm test                 # 304 pruebas unitarias (importadores, Excel, FIFO, Renta, copias, fuzz, rendimiento)
+npm run typecheck        # vue-tsc, también las pruebas y los scripts
+npm run build:site       # build de la app + web completa en ../site-dist
+npx playwright install chromium   # la primera vez y cada vez que suba Playwright
+npm run test:e2e         # 98 pruebas E2E en móvil (Pixel 7) y escritorio, sobre el build real
+```
+
+Capturas e imágenes, siempre con los datos de ejemplo:
+
+```bash
+npm run store:screenshots && python3 scripts/make_web_images.py      # Play y web
+npx playwright test -c playwright.store.config.ts -g 1200x630        # solo la imagen para compartir enlaces
+npx vite build && npx playwright test -c playwright.readme.config.ts # imágenes del README (docs/assets, claro y oscuro)
+```
+
+Las imágenes del README son WebP con fondo transparente, una por tema; el README elige la de cada tema con `<picture>`.
+
+## CI/CD (GitHub Actions)
+
+| Workflow | Cuándo | Qué hace |
+|---|---|---|
+| `ci.yml` | push a `main`, PR | `npm audit`, tipos, pruebas unitarias, build de app y web, E2E en móvil y escritorio · APK de depuración y lint de Android, comprobando que el proyecto nativo sigue endurecido · **arranque en emulador Android 16**: instala el APK, espera a que la web esté lista y falla si hay cierres, ANR o errores de JS/CSP · actionlint y zizmor sobre los propios workflows |
+| `pages.yml` | push a `main` | publica portada, política y app web en GitHub Pages |
+| `release.yml` | etiqueta `vX.Y.Z` | comprueba que la etiqueta coincide con la versión, genera el **AAB firmado**, verifica la firma y lo deja como artefacto |
+| `codeql.yml` | push, PR y semanal | análisis de seguridad de TypeScript y de los workflows |
+| `dependabot.yml` | semanal | npm, Gradle y acciones, con 7 días de espera para versiones recién publicadas |
+
+Criterios aplicados en todos: acciones fijadas por SHA, permisos mínimos por trabajo (`permissions: {}` por defecto), `persist-credentials: false`, `npm ci --ignore-scripts`, sin cachés en los workflows que publican y sin expresiones `${{ }}` dentro de `run:`.
+
+## Android
+
+```bash
+cd app
+npm run android:sync     # build web + copia al proyecto Android
+npm run android:open     # Android Studio → Run para probar en tu móvil
+```
+
+APK de prueba sin Android Studio: `cd app/android && ./gradlew assembleDebug` → `app/build/outputs/apk/debug/app-debug.apk`. CI también lo deja como artefacto (`cuadre-debug-apk`) en cada push.
+
+Si regeneras `android/` (`npx cap add android`), vuelve a aplicar `python3 scripts/harden_android.py && python3 scripts/make_icons.py`.
+
+<details>
+<summary><b>Versión firmada para Google Play</b></summary>
+
+1. Crea la **clave de subida** una sola vez, fuera del repo, y guarda una copia en un sitio seguro:
+   ```bash
+   keytool -genkeypair -v -keystore ~/claves/cuadre-upload.jks -keyalg RSA -keysize 4096 -validity 10000 -alias cuadre
+   ```
+   Con **Play App Signing**, Google guarda la clave de firma final. Si pierdes la de subida, se puede sustituir desde Play Console.
+2. En GitHub, *Settings → Environments → New environment* `play-release` (añade tu usuario como revisor obligatorio) y crea estos secretos:
+   - `ANDROID_KEYSTORE_BASE64`: `base64 -w0 ~/claves/cuadre-upload.jks`
+   - `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` (`cuadre`) y `ANDROID_KEY_PASSWORD`
+
+   Usa contraseñas sin `\`: van a un fichero `.properties`.
+3. Sube la versión en `app/package.json` (de ella salen `versionName` y `versionCode = x·10000 + y·100 + z`), ejecuta `python3 scripts/harden_android.py` y crea la etiqueta:
+   ```bash
+   git tag v1.1.0 && git push origin v1.1.0
+   ```
+   El workflow *Release* deja `app-release.aab` y su SHA-256 en los artefactos de la ejecución.
+
+En local también funciona: crea `app/android/keystore.properties` (está en `.gitignore`) con `storeFile`, `storePassword`, `keyAlias` y `keyPassword`, y ejecuta `./gradlew bundleRelease`. Sin ese fichero, `bundleRelease` genera un AAB **sin firmar**; el workflow de release lo detecta y falla.
+
+Lo que falta para publicar está en [STORE.md](../STORE.md).
+
+</details>
+
+## Decisiones técnicas
+
+- **Sin servidor, a propósito.** Conectar con el banco (PSD2) exigiría un backend y un contrato con un agregador, y los datos dejarían de estar solo en tu móvil. Importar el archivo que ya te da el banco cubre lo mismo sin ese coste.
+- **Lectores de Excel propios** en vez de SheetJS (ver arriba): sin dependencias, solo valores y cargados bajo demanda.
+- **Web estática sin JavaScript**: la portada es HTML y CSS; la app web vive aparte, en `/app/`, con su propia CSP.
+- **`overrides.tar: ^8.1.0`**: `@capacitor/cli` 8.6.3 (y también la 9.0.0) trae `tar@7`, con 20 avisos de seguridad sobre extracción de enlaces simbólicos. La CLI solo lo usa para descomprimir sus propias plantillas; se ha comprobado con tar 8 que `cap sync` y la extracción de la plantilla Android funcionan. Quítalo cuando Capacitor actualice la dependencia.
+- **`@playwright/test` con versión exacta y `overrides.playwright-core: "$@playwright/test"`**: `@axe-core/playwright` pide `playwright-core` por su cuenta y npm podía instalar una segunda copia. El override la ata a la versión del runner, así que cuando Dependabot sube `@playwright/test`, el núcleo sube con él (con la versión escrita a mano, el núcleo se quedaba atrás y las pruebas E2E se caían).
+- **Capacitor 8**: Capacitor 9 ya está publicado (AGP 9, R8 por defecto en release, cambios en SystemBars). La migración (`npx cap migrate`) necesita compilar y probar en un dispositivo; Capacitor 8 sigue soportado.
+- **R8 (minify) desactivado** en release: la app es casi toda web y así se evita romper código nativo por reglas de ofuscación sin probar. Se puede revisar junto con la migración a Capacitor 9, que lo activa por defecto.
+
+## Limitaciones conocidas
+
+- Los exports no traen cotizaciones: el precio actual se introduce a mano.
+- Algunos tipos de movimiento no aparecían en los archivos de prueba. Si al importar ves «movimientos que la app aún no sabe interpretar», se cuentan como gasto o ingreso según su signo; para reconocerlos hay que añadirlos en `src/core/import/tr.ts` (códigos de Trade Republic) o `src/core/import/infer.ts` (conceptos de extractos bancarios).
+- Aún no se leen OFX, CAMT.053 ni `.ods`. Para `.xlsx` hace falta un navegador del sistema (Android System WebView) de 2022 o posterior; si es más antiguo, la app lo dice.
+- La versión web no aparece en «Compartir» (haría falta un service worker) ni tiene recordatorios: en la web se usa «Importar».
+- La regla de los 2 meses es una aproximación: mismo ISIN y compras en los 2 meses anteriores o posteriores, sin contar los lotes vendidos.
+- IRPF para residentes en territorio común. No incluye pérdidas de años anteriores, la deducción por doble imposición de dividendos extranjeros ni la horquilla de precios del mercado.
+- **Versión web**: los datos se guardan en el navegador, en el origen `joseglezherrera.github.io`, que comparten todas las webs de Pages de esa cuenta. Para datos reales, usa la app Android o publica la web con un dominio propio.
