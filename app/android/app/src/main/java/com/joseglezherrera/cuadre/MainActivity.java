@@ -8,6 +8,7 @@ public class MainActivity extends BridgeActivity {
     protected void onCreate(Bundle savedInstanceState) {
         // Plugins propios (app/native/android): se registran antes de crear el puente
         registerPlugin(ShareIntentPlugin.class);
+        registerPlugin(MarketDataPlugin.class);
         super.onCreate(savedInstanceState);
     }
 }

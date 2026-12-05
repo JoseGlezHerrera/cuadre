@@ -6,10 +6,13 @@ import Icon from "./components/Icon.vue";
 import ImportButton from "./components/ImportButton.vue";
 import ImportReportSheet from "./components/ImportReportSheet.vue";
 import MappingSheet from "./components/MappingSheet.vue";
+import MarketConsentSheet from "./components/MarketConsentSheet.vue";
 import NavBar from "./components/NavBar.vue";
 import Sheet from "./components/Sheet.vue";
 import Snackbar from "./components/Snackbar.vue";
 import { importFrom } from "./importFlow";
+import { market } from "./market";
+import { plans } from "./plans";
 import { reminders, remindersSupported } from "./native/reminders";
 import { listenForSharedFiles } from "./native/shareIntent";
 import { store } from "./store";
@@ -80,6 +83,14 @@ let backHandle: PluginListenerHandle | null = null;
 let stopShare: (() => void) | null = null;
 let resumeHandle: PluginListenerHandle | null = null;
 let stopReminders: (() => void) | null = null;
+let marketHandles: (PluginListenerHandle | null)[] = [];
+let stopMarketWatch: (() => void) | null = null;
+let stopPlansWatch: (() => void) | null = null;
+// Lo que decide qué precios pedir: encendido, valores elegidos a mano y posiciones abiertas
+const marketInputs = computed(() => {
+  const m = store.data.value.settings.market;
+  return JSON.stringify([m.enabled, m.overrides.map((o) => [o.isin, o.code, o.currency]), [...market.livePrices.value.keys()].sort()]);
+});
 const needsBack = computed(() => openLayers.value > 0 || ui.tab !== "resumen");
 watch(needsBack, (enabled) => {
   if (Capacitor.isNativePlatform()) CapApp.toggleBackButtonHandler({ enabled }).catch(() => undefined);
@@ -111,6 +122,24 @@ onMounted(async () => {
     stopReminders = watch(() => store.data.value, syncReminders);
     resumeHandle = await CapApp.addListener("resume", syncReminders).catch(() => null);
   }
+  // Cotizaciones en línea (apagadas por defecto): al abrir, al volver a la app y cada 15 min con ella delante;
+  // nunca en segundo plano. Con ellas apagadas, cero peticiones.
+  await market.init();
+  market.start();
+  stopMarketWatch = watch(marketInputs, () => void market.wake());
+  // Planes de inversión: apuntar lo que tocaba (también los días sin abrir la app) al abrir, al volver y
+  // tras cada cambio en tus planes, tus movimientos o las cotizaciones
+  void plans.process();
+  stopPlansWatch = watch(
+    () => [store.data.value.plans, store.data.value.transactions.length, market.enabled.value, market.keyState.value],
+    () => void plans.process(),
+  );
+  if (Capacitor.isNativePlatform()) {
+    marketHandles = [
+      await CapApp.addListener("pause", () => market.pause()).catch(() => null),
+      await CapApp.addListener("resume", () => void market.resume().then(() => plans.process())).catch(() => null),
+    ];
+  }
   // Marca para la prueba de humo en emulador (CI); en release Capacitor no reenvía la consola
   console.info("cuadre:ready");
 });
@@ -119,6 +148,10 @@ onBeforeUnmount(() => {
   stopShare?.();
   resumeHandle?.remove();
   stopReminders?.();
+  stopMarketWatch?.();
+  stopPlansWatch?.();
+  for (const h of marketHandles) void h?.remove();
+  market.stop();
 });
 </script>
 
@@ -167,6 +200,7 @@ onBeforeUnmount(() => {
   <Snackbar />
   <MappingSheet />
   <ImportReportSheet />
+  <MarketConsentSheet />
   <Sheet :open="!!confirmState" :title="confirmState?.title ?? ''" @close="confirmState?.resolve(false)">
     <template v-if="confirmState">
       <p>{{ confirmState.body }}</p>

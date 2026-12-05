@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Solo HTTPS (sin tráfico en claro) y solo con las autoridades de certificación del sistema.
+  Las únicas conexiones son las cotizaciones en línea (opcionales), a eodhd.com y al BCE.
+  Generado por scripts/harden_android.py, no editar a mano.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>
