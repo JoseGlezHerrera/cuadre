@@ -276,7 +276,7 @@ describe("caché y ajustes guardados", () => {
   it("una copia no puede encender las cotizaciones sin el consentimiento", () => {
     expect(readMarketSettings({ enabled: true, consentAt: null }).enabled).toBe(false);
     expect(readMarketSettings({ enabled: true, consentAt: iso(NOW) }).enabled).toBe(true);
-    expect(readMarketSettings(undefined)).toEqual({ enabled: false, consentAt: null, overrides: [] });
+    expect(readMarketSettings(undefined)).toEqual({ enabled: false, consentAt: null, overrides: [], watchlist: [] });
     const s = readMarketSettings({
       enabled: false,
       consentAt: null,

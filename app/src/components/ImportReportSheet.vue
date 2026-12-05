@@ -60,6 +60,14 @@ function goMovements() {
         </span>
       </div>
 
+      <div v-if="r.manualUnmatched" class="notice" data-testid="import-manual-unmatched">
+        <Icon name="info" :size="20" />
+        <span>
+          {{ r.manualUnmatched === 1 ? "Una compra que apuntaste a mano no aparece" : `${r.manualUnmatched} compras que apuntaste a mano no aparecen` }}
+          en este archivo: sigue como estimada. Si no la hiciste, quítala en Movimientos.
+        </span>
+      </div>
+
       <div v-if="r.demoRemoved" class="notice">
         <Icon name="info" :size="20" />
         <span>Se han quitado los datos de ejemplo para que no se mezclen con los tuyos.</span>

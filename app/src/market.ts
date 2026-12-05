@@ -8,7 +8,8 @@
  */
 import { Directory, Encoding, Filesystem } from "@capacitor/filesystem";
 import { computed, ref, shallowRef } from "vue";
-import { MAX_HISTORY, emptyCache, readCache, serializeCache, type FxSeries, type HistoryEntry, type MarketCache, type ResolvedIsin } from "./core/market/cache";
+import { MAX_HISTORY, MAX_SEARCHES, emptyCache, readCache, serializeCache, type FxSeries, type HistoryEntry, type MarketCache, type ResolvedIsin } from "./core/market/cache";
+import { MIN_QUERY, SEARCH_TTL_MS, groupResults, normalizeQuery, searchKey } from "./core/market/search";
 import { addDaysIso, daysBetweenIso, localParts, todayUtcIso } from "./core/market/dates";
 import { fetchRates, fetchSeries, fxCurrencyOf, toEur } from "./core/market/ecb";
 import { timezoneOf } from "./core/market/hours";
@@ -380,6 +381,166 @@ export function createMarket(deps: { binding: MarketBinding | null; files: Marke
     return out;
   }
 
+  // ---------- Buscador de mercado ----------
+
+  /** Por qué no se puede pedir ahora (null = se puede). Mensajes para la interfaz. */
+  function blocked(cost: number): MarketError | null {
+    if (!supported || !provider) return new MarketError("unavailable", "El buscador solo está en la app de Android.");
+    if (!enabled()) return new MarketError("unavailable", "Activa las cotizaciones en línea para buscar en el mercado.");
+    if (keyState.value !== "set") return new MarketError("no-key", "Falta tu clave de EODHD.");
+    const t = clock();
+    const c = cache.value;
+    if (coolingDown(c.cooldown, t)) return new MarketError(c.cooldown!.kind, c.lastError?.message ?? "Espera un poco antes de volver a intentarlo.");
+    const left = callsLeft();
+    if (left !== null && left < cost) return new MarketError("quota", "Se han acabado las peticiones de hoy de tu plan de EODHD. Se reanudan a medianoche (hora GMT).");
+    return null;
+  }
+
+  /** Llamadas que quedan hoy según tu plan (null si aún no se sabe). */
+  function callsLeft(): number | null {
+    const c = cache.value;
+    const a = c.account;
+    if (!a) return null;
+    const today = todayUtcIso(clock());
+    const used = Math.max(a.usedDate === today ? a.used : 0, c.usage.day === today ? c.usage.calls : 0);
+    return Math.max(0, a.dailyLimit - used);
+  }
+
+  /** Apunta en la caché lo gastado (y la pausa si fue un error general), sin tocar lo demás. */
+  async function spend(calls: number, err: MarketError | null, patch: Partial<MarketCache> = {}) {
+    const t = clock();
+    const today = todayUtcIso(t);
+    const c = cache.value;
+    const used = c.usage.day === today ? c.usage.calls : 0;
+    await persist({
+      ...c,
+      ...patch,
+      usage: { day: today, calls: used + calls },
+      cooldown: err && GLOBAL.has(err.kind) ? cooldownAfter(err.kind, t, c.cooldown) : c.cooldown,
+      lastError: err && GLOBAL.has(err.kind) ? { kind: err.kind, message: err.message, at: t.toISOString() } : c.lastError,
+    });
+  }
+
+  /** Lo que escribes en el buscador (limpio) → resultados, uno por valor. Repetir una búsqueda no gasta. */
+  function search(query: string): Promise<Listing[]> {
+    return serial(async () => {
+      const q = normalizeQuery(query);
+      if (q.length < MIN_QUERY) return [];
+      const key = searchKey(q);
+      const t = clock();
+      const hit = cache.value.searches.find((x) => x.query === key && t.getTime() - Date.parse(x.at) < SEARCH_TTL_MS);
+      if (hit) return hit.results;
+      const no = blocked(1);
+      if (no) throw no;
+      try {
+        const results = groupResults(await provider!.search(q), q);
+        // Las caducadas se quitan al guardar: en el móvil quedan como mucho las de la última semana
+        const fresh = cache.value.searches.filter((x) => x.query !== key && t.getTime() - Date.parse(x.at) < SEARCH_TTL_MS);
+        const searches = [...fresh, { query: key, at: t.toISOString(), results }].slice(-MAX_SEARCHES);
+        await spend(1, null, { searches });
+        return results;
+      } catch (e) {
+        const err = asError(e);
+        await spend(1, err);
+        throw err;
+      }
+    });
+  }
+
+  // Gráficas: en memoria, una petición por valor y día (y la intradía, cada 10 minutos como mucho)
+  const charts = new Map<string, { day: string; bars: { date: string; close: string }[] }>();
+  const intradays = new Map<string, { at: number; points: { t: number; close: string }[] }>();
+  /** El plan gratuito de EODHD solo da un año de cierres y no incluye intradía. */
+  const freePlan = () => cache.value.account?.plan === "free";
+
+  /**
+   * Cierres diarios de los últimos 30 años (con el plan gratuito, del último, que es lo que da): 1S, 1M, 1A y
+   * Máx. salen de aquí.
+   */
+  function chart(code: string): Promise<{ date: string; close: string }[]> {
+    return serial(async () => {
+      const today = todayUtcIso(clock());
+      const hit = charts.get(code);
+      if (hit && hit.day === today) return hit.bars;
+      const no = blocked(1);
+      if (no) throw no;
+      try {
+        const bars = await provider!.history({ code }, addDaysIso(today, freePlan() ? -365 : -365 * 30), today, 12_000);
+        charts.set(code, { day: today, bars });
+        if (charts.size > 20) charts.delete(charts.keys().next().value!);
+        await spend(1, null);
+        return bars;
+      } catch (e) {
+        const err = asError(e);
+        await spend(1, err);
+        throw err;
+      }
+    });
+  }
+
+  /** Precios de las últimas 36 horas cada 5 minutos (5 llamadas; solo con planes que incluyen intradía). */
+  function intraday(code: string): Promise<{ t: number; close: string }[]> {
+    return serial(async () => {
+      const t = clock().getTime();
+      const hit = intradays.get(code);
+      if (hit && t - hit.at < 10 * 60_000) return hit.points;
+      // Con el plan gratuito ni se pide: fallaría y gastaría 5 llamadas de las 20 del día
+      if (freePlan()) throw new MarketError("forbidden", "Tu plan de EODHD no incluye datos intradía.");
+      const no = blocked(5);
+      if (no) throw no;
+      const to = Math.floor(t / 1000);
+      try {
+        const points = await provider!.intraday({ code }, to - 36 * 3600, to);
+        intradays.set(code, { at: t, points });
+        await spend(5, null);
+        return points;
+      } catch (e) {
+        const err = asError(e);
+        await spend(5, err);
+        throw err;
+      }
+    });
+  }
+
+  /**
+   * Precios de valores del buscador (tu lista de seguimiento o la ficha que abres): solo los que tocan según la
+   * misma pauta que la cartera, en lotes, y se guardan con los demás. Devuelve cuántos se actualizaron.
+   */
+  function refreshQuotes(listings: readonly Pick<Listing, "code" | "type" | "currency">[], opts: { force?: boolean } = {}): Promise<number> {
+    return serial(async () => {
+      if (!listings.length || blocked(1)) return 0;
+      const t = clock();
+      const c = cache.value;
+      const { due } = dueListings({
+        listings: listings.map((l) => ({ code: l.code, type: l.type, currency: l.currency })),
+        quotes: new Map(c.quotes.map((q) => [q.code, q])),
+        account: c.account,
+        now: t,
+        force: !!opts.force,
+        remaining: callsLeft(),
+      });
+      if (!due.length) return 0;
+      const got = await provider!.quotes(due, t);
+      const quotes = new Map(c.quotes.map((q) => [q.code, q]));
+      let updated = 0;
+      let stop: MarketError | null = null;
+      for (const [code, v] of got) {
+        if (v instanceof MarketError) {
+          if (GLOBAL.has(v.kind)) stop = v;
+        } else {
+          quotes.set(code, v);
+          updated++;
+        }
+      }
+      await spend(provider!.cost(due), stop, { quotes: [...quotes.values()].slice(-1000) });
+      if (stop) throw stop;
+      return updated;
+    });
+  }
+
+  /** Tu lista de seguimiento, al abrir el buscador o con «Actualizar». */
+  const refreshWatch = (opts: { force?: boolean } = {}) => refreshQuotes(deps.getData().settings.market.watchlist, opts);
+
   // ---------- Clave del proveedor (cuadro nativo; la clave nunca pasa por aquí) ----------
 
   async function promptKey(): Promise<{ ok: boolean; message: string }> {
@@ -539,6 +700,12 @@ export function createMarket(deps: { binding: MarketBinding | null; files: Marke
     init,
     refresh,
     pricesOn,
+    search,
+    chart,
+    intraday,
+    refreshQuotes,
+    refreshWatch,
+    callsLeft,
     promptKey,
     clearKey,
     wipe,

@@ -1,3 +1,10 @@
+<script lang="ts">
+// Hojas abiertas a la vez (una ficha abre otra hoja encima): el scroll de la página sigue bloqueado hasta cerrar la
+// última, y la que se abre después queda encima aunque su componente se montara antes (la confirmación de App.vue)
+let openSheets = 0;
+let stack = 0;
+</script>
+
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, ref, useId, watch } from "vue";
 import { registerCloser } from "../ui";
@@ -12,9 +19,14 @@ let lastFocus: HTMLElement | null = null;
 // Estado del gesto de arrastre: declarado antes del watch inmediato que lo reinicia
 const dragY = ref(0);
 let startY: number | null = null;
+// Por debajo del aviso (z-index 60), por encima de la hoja abierta antes
+const z = ref(50);
 
 function lockScroll(lock: boolean) {
-  document.documentElement.classList.toggle("sheet-open", lock);
+  openSheets = Math.max(0, openSheets + (lock ? 1 : -1));
+  if (lock) stack += 1;
+  else if (!openSheets) stack = 0;
+  document.documentElement.classList.toggle("sheet-open", openSheets > 0);
 }
 
 watch(
@@ -24,6 +36,7 @@ watch(
       lastFocus = document.activeElement as HTMLElement | null;
       unregister = registerCloser(() => emit("close"));
       lockScroll(true);
+      z.value = 50 + Math.min(stack, 9);
       await nextTick();
       panel.value?.focus({ preventScroll: true });
     } else {
@@ -84,7 +97,7 @@ function onUp() {
 <template>
   <Teleport to="body">
     <Transition name="sheet">
-      <div v-if="open" class="scrim" @click.self="emit('close')" @keydown="onKey">
+      <div v-if="open" class="scrim" :style="{ zIndex: z }" @click.self="emit('close')" @keydown="onKey">
         <section
           ref="panel"
           class="sheet"

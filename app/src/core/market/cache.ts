@@ -29,6 +29,13 @@ export interface FxSeries {
   points: { date: string; perEur: string }[];
 }
 
+/** Resultados de una búsqueda (para no gastar otra llamada si repites la misma). */
+export interface SearchEntry {
+  query: string;
+  at: string;
+  results: Listing[];
+}
+
 export interface MarketCache {
   version: 1;
   resolved: ResolvedIsin[];
@@ -41,6 +48,7 @@ export interface MarketCache {
   lastRefresh: string | null;
   history: HistoryEntry[];
   fxHistory: FxSeries[];
+  searches: SearchEntry[];
 }
 
 export const emptyCache = (): MarketCache => ({
@@ -55,6 +63,7 @@ export const emptyCache = (): MarketCache => ({
   lastRefresh: null,
   history: [],
   fxHistory: [],
+  searches: [],
 });
 
 const MAX_RESOLVED = 500;
@@ -117,6 +126,15 @@ function readCooldown(v: unknown): Cooldown | null {
   const until = v.until === null ? null : isoDateTime(v.until);
   if (v.until !== null && until === null) return null;
   return { kind: v.kind as MarketErrorKind, until, attempt: intIn(v.attempt, 0, 50) ?? 0 };
+}
+
+export const MAX_SEARCHES = 40;
+
+function readSearch(v: unknown): SearchEntry | null {
+  if (!isObj(v) || typeof v.query !== "string" || !v.query || v.query.length > 40) return null;
+  const at = isoDateTime(v.at);
+  if (!at || !Array.isArray(v.results)) return null;
+  return { query: v.query, at, results: v.results.slice(0, 30).map(readListing).filter((l): l is Listing => !!l) };
 }
 
 function readHistory(v: unknown): HistoryEntry | null {
@@ -192,6 +210,7 @@ export function readCache(json: string): MarketCache {
     lastRefresh: isoDateTime(raw.lastRefresh),
     history: (Array.isArray(raw.history) ? raw.history.slice(-MAX_HISTORY) : []).map(readHistory).filter((h): h is HistoryEntry => !!h),
     fxHistory: (Array.isArray(raw.fxHistory) ? raw.fxHistory.slice(-30) : []).map(readSeries).filter((s): s is FxSeries => !!s),
+    searches: (Array.isArray(raw.searches) ? raw.searches.slice(-MAX_SEARCHES) : []).map(readSearch).filter((s): s is SearchEntry => !!s),
   };
 }
 

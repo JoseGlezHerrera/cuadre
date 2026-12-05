@@ -27,15 +27,16 @@ async function accept() {
 <template>
   <Sheet :open="open" title="Cotizaciones en línea" @close="consentSheet = null">
     <p>
-      Cuadre pide los precios de tus acciones, ETF y fondos para valorar la cartera sola. Es lo único para lo que se
-      conecta a internet, y solo si lo activas.
+      Cuadre pide los precios de tus acciones, ETF y fondos para valorar la cartera sola, y te deja buscar otros
+      valores y seguirlos. Es lo único para lo que se conecta a internet, y solo si lo activas.
     </p>
 
     <div class="block" data-testid="market-sent">
       <h3><Icon name="upload" :size="20" /> Lo que sale del móvil</h3>
       <ul>
         <li>El <strong>ISIN</strong> de cada valor que tienes o de tus planes (por ejemplo, US67066G1040), para encontrar dónde cotiza.</li>
-        <li>Los <strong>símbolos</strong> (por ejemplo, NVD.F) y las <strong>monedas</strong> (USD), para pedir precios y el cambio.</li>
+        <li>Los <strong>símbolos</strong> (por ejemplo, NVD.F) y las <strong>monedas</strong> (USD), para pedir precios, gráficas y el cambio.</li>
+        <li>Lo que escribes en el <strong>buscador</strong>, solo con letras, números y espacios, cuando paras de escribir.</li>
         <li>Para las compras de tus planes, los cierres de las últimas semanas o del último año: nunca las fechas de tus compras.</li>
         <li>Tu <strong>clave de EODHD</strong>, solo a EODHD.</li>
       </ul>
@@ -44,8 +45,9 @@ async function accept() {
     <div class="block">
       <h3><Icon name="lock" :size="20" /> Lo que no sale nunca</h3>
       <p>
-        Importes, número de acciones, saldos, movimientos, IBAN ni nada de tus cuentas. EODHD ve qué valores consultas
-        (y por tanto puede deducir cuáles tienes), pero no cuántos ni por cuánto.
+        Importes, número de acciones, saldos, movimientos, IBAN ni nada de tus cuentas, tampoco de las compras que
+        apuntas a mano. EODHD ve qué valores consultas y qué buscas (y por tanto puede deducir cuáles tienes o te
+        interesan), pero no cuántos ni por cuánto.
       </p>
     </div>
 
