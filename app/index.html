@@ -3,7 +3,8 @@
   <head>
     <meta charset="UTF-8" />
     <!--
-      CSP: la app no hace ninguna petición de red (connect-src 'self', sin orígenes externos).
+      CSP: esta parte de la app no puede conectarse a nada (connect-src 'self', sin orígenes externos).
+      Las cotizaciones en línea (opcionales) las pide el plugin nativo de Android a una lista cerrada de hosts.
       'unsafe-inline' en script-src es necesario porque Capacitor inyecta su puente como <script> inline.
     -->
     <meta

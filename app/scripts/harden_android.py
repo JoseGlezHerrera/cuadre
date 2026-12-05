@@ -85,21 +85,63 @@ def main() -> None:
         '<manifest xmlns:android="http://schemas.android.com/apk/res/android">',
         '<manifest xmlns:android="http://schemas.android.com/apk/res/android"\n    xmlns:tools="http://schemas.android.com/tools">',
     )
+    # Manifiestos de antes de las cotizaciones en línea: se les añade la configuración de seguridad de red
+    m = manifest.read_text()
+    before_nsc = '        android:usesCleartextTraffic="false"\n        tools:targetApi="31"'
+    if before_nsc in m:
+        manifest.write_text(
+            m.replace(
+                before_nsc,
+                '        android:usesCleartextTraffic="false"\n'
+                '        android:networkSecurityConfig="@xml/network_security_config"\n        tools:targetApi="31"',
+                1,
+            )
+        )
     patch(
         manifest,
         'android:allowBackup="true"',
         'android:allowBackup="false"\n        android:fullBackupContent="false"\n'
         '        android:dataExtractionRules="@xml/data_extraction_rules"\n'
-        '        android:usesCleartextTraffic="false"\n        tools:targetApi="31"',
+        '        android:usesCleartextTraffic="false"\n'
+        '        android:networkSecurityConfig="@xml/network_security_config"\n        tools:targetApi="31"',
     )
+    # Red: tráfico en claro prohibido y solo certificados del sistema (nada de CA instaladas por el usuario)
+    (MAIN / "res" / "xml").mkdir(parents=True, exist_ok=True)
+    (MAIN / "res" / "xml" / "network_security_config.xml").write_text(
+        '<?xml version="1.0" encoding="utf-8"?>\n'
+        "<!--\n"
+        "  Solo HTTPS (sin tráfico en claro) y solo con las autoridades de certificación del sistema.\n"
+        "  Las únicas conexiones son las cotizaciones en línea (opcionales), a eodhd.com y al BCE.\n"
+        "  Generado por scripts/harden_android.py, no editar a mano.\n"
+        "-->\n"
+        "<network-security-config>\n"
+        '    <base-config cleartextTrafficPermitted="false">\n'
+        "        <trust-anchors>\n"
+        '            <certificates src="system" />\n'
+        "        </trust-anchors>\n"
+        "    </base-config>\n"
+        "</network-security-config>\n"
+    )
+    # Comentario de la versión anterior (cuando la app no se conectaba a nada): se sustituye por el nuevo
+    legacy_network = (
+        "    <!--\n"
+        "      La app no hace peticiones de red: todo se procesa en el dispositivo y la CSP del WebView\n"
+        "      bloquea conexiones externas (connect-src 'self'). Se mantiene INTERNET porque el WebView\n"
+        "      de Capacitor sirve la app desde https://localhost y algunos WebView fallan sin él.\n"
+        "    -->\n"
+    )
+    m = manifest.read_text()
+    if legacy_network in m:
+        manifest.write_text(m.replace(legacy_network, "", 1))
     patch(
         manifest,
         '    <!-- Permissions -->\n',
         "    <!-- Permissions -->\n"
         "    <!--\n"
-        "      La app no hace peticiones de red: todo se procesa en el dispositivo y la CSP del WebView\n"
-        "      bloquea conexiones externas (connect-src 'self'). Se mantiene INTERNET porque el WebView\n"
-        "      de Capacitor sirve la app desde https://localhost y algunos WebView fallan sin él.\n"
+        "      Red: la parte web de la app no puede conectarse a nada (CSP connect-src 'self'). Lo único que sale\n"
+        "      son las cotizaciones en línea, opcionales y apagadas por defecto: las pide el plugin nativo\n"
+        "      MarketDataPlugin, solo por HTTPS y solo a eodhd.com y al BCE (lista cerrada en MarketRequests.java),\n"
+        "      con símbolos e ISIN; nunca importes ni datos de tus cuentas.\n"
         "    -->\n",
     )
     # Recordatorios para importar (@capacitor/local-notifications): avisos locales que no necesitan ser
@@ -204,11 +246,30 @@ def main() -> None:
         '<style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">\n        <item name="android:background">@drawable/splash</item>\n        <item name="windowSplashScreenBackground">@color/cuadre_splash</item>',
     )
 
-    # «Compartir → Cuadre»: plugin nativo propio (su fuente vive en native/android) y filtros de intents
+    # Plugins nativos propios (su fuente vive en native/android): «Compartir → Cuadre» y cotizaciones en línea.
+    # Sus pruebas JUnit (native/android/test) van a src/test y se ejecutan con ./gradlew testDebugUnitTest.
     for java in NATIVE.glob("*.java"):
         shutil.copyfile(java, PACKAGE_DIR / java.name)
+    test_dir = ANDROID / "app" / "src" / "test" / "java" / "com" / "joseglezherrera" / "cuadre"
+    test_dir.mkdir(parents=True, exist_ok=True)
+    for java in (NATIVE / "test").glob("*.java"):
+        shutil.copyfile(java, test_dir / java.name)
+    main_activity = PACKAGE_DIR / "MainActivity.java"
+    # MainActivity de antes de las cotizaciones en línea (solo «Compartir»): se registra también el nuevo plugin
+    ma = main_activity.read_text()
+    only_share = "        registerPlugin(ShareIntentPlugin.class);\n        super.onCreate(savedInstanceState);\n"
+    if only_share in ma:
+        main_activity.write_text(
+            ma.replace(
+                only_share,
+                "        registerPlugin(ShareIntentPlugin.class);\n"
+                "        registerPlugin(MarketDataPlugin.class);\n"
+                "        super.onCreate(savedInstanceState);\n",
+                1,
+            )
+        )
     patch(
-        PACKAGE_DIR / "MainActivity.java",
+        main_activity,
         "import com.getcapacitor.BridgeActivity;\n\npublic class MainActivity extends BridgeActivity {}",
         "import android.os.Bundle;\nimport com.getcapacitor.BridgeActivity;\n\n"
         "public class MainActivity extends BridgeActivity {\n"
@@ -216,6 +277,7 @@ def main() -> None:
         "    protected void onCreate(Bundle savedInstanceState) {\n"
         "        // Plugins propios (app/native/android): se registran antes de crear el puente\n"
         "        registerPlugin(ShareIntentPlugin.class);\n"
+        "        registerPlugin(MarketDataPlugin.class);\n"
         "        super.onCreate(savedInstanceState);\n"
         "    }\n"
         "}",
