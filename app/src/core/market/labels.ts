@@ -71,6 +71,12 @@ export function whenText(iso: string, now: Date): string {
   return `${dayName(local)}, ${clockTime(iso)}`;
 }
 
+/** «de las 15:42» si es de hoy; si no, «del vie, 4 dic, 22:00». */
+export function atText(iso: string, now: Date): string {
+  const w = whenText(iso, now);
+  return w.includes(",") ? `del ${w}` : `de las ${w}`;
+}
+
 export interface PriceNote {
   text: string;
   /** ok: al día · info: lo normal para ese tipo de precio · warn: hay que mirarlo */
@@ -83,12 +89,12 @@ export function priceNote(l: LivePrice, now: Date): PriceNote {
     case "fresh":
       return { text: `En bolsa: precio de las ${clockTime(l.at)} (${ago(l.at, now)})`, tone: "ok" };
     case "closed":
-      return { text: `Mercado cerrado: último precio del ${whenText(l.at, now)}`, tone: "info" };
+      return { text: `Mercado cerrado: último precio ${atText(l.at, now)}`, tone: "info" };
     case "nav":
       return { text: `Valor liquidativo del ${dayName(l.at)}`, tone: "info" };
     case "stale":
       return {
-        text: l.source === "nav" ? `Desactualizado: valor liquidativo del ${dayName(l.at)}` : `Desactualizado: último precio del ${whenText(l.at, now)}`,
+        text: l.source === "nav" ? `Desactualizado: valor liquidativo del ${dayName(l.at)}` : `Desactualizado: último precio ${atText(l.at, now)}`,
         tone: "warn",
       };
     case "manual":
@@ -98,7 +104,7 @@ export function priceNote(l: LivePrice, now: Date): PriceNote {
   }
 }
 
-const SYMBOLS: Record<string, string> = { USD: "$", GBP: "£", GBX: "p", CHF: "CHF", JPY: "¥", CAD: "C$", SEK: "kr", NOK: "kr", DKK: "kr" };
+const SYMBOLS: Record<string, string> = { EUR: "€", USD: "$", GBP: "£", GBX: "p", CHF: "CHF", JPY: "¥", CAD: "C$", SEK: "kr", NOK: "kr", DKK: "kr" };
 const num = (v: string, max: number) => Number(v).toLocaleString("es-ES", { minimumFractionDigits: 2, maximumFractionDigits: max });
 
 /** «47,00 $» (precio en su moneda, para enseñar de dónde sale el precio en euros). */

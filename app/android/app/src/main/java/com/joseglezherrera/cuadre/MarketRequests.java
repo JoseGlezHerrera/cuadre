@@ -36,6 +36,10 @@ final class MarketRequests {
     static final int MAX_LIMIT = 50;
     /** Observaciones del BCE: la última o una serie que acaba hoy (para el cambio de un día pasado). */
     static final int MAX_OBSERVATIONS = 300;
+    /** Precios intradía: instantes (segundos) entre 2000 y 2100, y como mucho una semana. */
+    static final long MIN_UNIX = 946_684_800L;
+    static final long MAX_UNIX = 4_102_444_800L;
+    static final long MAX_INTRADAY_SPAN = 7L * 24 * 3600;
 
     /** Las que publica el BCE frente al euro. */
     static final Set<String> ECB_CURRENCIES = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
@@ -115,6 +119,16 @@ final class MarketRequests {
             }
             case "eodhd.user":
                 return new Built(EODHD_HOST, "/api/user", true, "application/json");
+            case "eodhd.intraday": {
+                String code = requireMatch(CODE, args.string("code"), "code");
+                Integer from = args.integer("from");
+                Integer to = args.integer("to");
+                if (from == null || to == null) throw new IllegalArgumentException("from/to");
+                long f = from.longValue();
+                long t = to.longValue();
+                if (f < MIN_UNIX || t > MAX_UNIX || f >= t || t - f > MAX_INTRADAY_SPAN) throw new IllegalArgumentException("ventana");
+                return new Built(EODHD_HOST, "/api/intraday/" + code + "?fmt=json&interval=5m&from=" + f + "&to=" + t, true, "application/json");
+            }
             case "ecb.fx": {
                 List<String> cur = args.strings("currencies");
                 if (cur == null || cur.isEmpty() || cur.size() > ECB_CURRENCIES.size()) throw new IllegalArgumentException("currencies");

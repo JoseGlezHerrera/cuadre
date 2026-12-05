@@ -13,6 +13,7 @@ Todo lo técnico de Cuadre: cómo está hecha, cómo se prueba y cómo se public
 - [Bancos y formatos](#bancos-y-formatos)
 - [Cotizaciones en línea](#cotizaciones-en-línea-opcionales)
 - [Planes de inversión](#planes-de-inversión)
+- [Buscador de mercado](#buscador-de-mercado)
 - [Cómo está hecho](#cómo-está-hecho)
 - [Privacidad y seguridad](#privacidad-y-seguridad)
 - [Desarrollo](#desarrollo)
@@ -45,7 +46,7 @@ Apagadas de serie y solo en la app de Android. Al activarlas, una pantalla expli
 - **Proveedor: [EODHD](https://eodhd.com/)**, con la clave de cada usuario (la gratuita da 20 peticiones al día). Precios de acciones y ETF de EE. UU. y Europa con 15-20 min de retraso, y valor liquidativo diario de los fondos. El cambio de divisas, del **Banco Central Europeo** (sin clave). Detrás de una interfaz (`QuoteProvider`, `src/core/market/types.ts`) para poder cambiar de proveedor sin tocar el resto.
 - **ISIN → cotización**: Cuadre busca el ISIN y elige un mercado en euros si existe (Xetra para valores europeos, Fráncfort para el resto, que abre hasta las 22:00), lo guarda y deja elegir otro, escribir el símbolo a mano o dejar un valor «sin precio automático». Sin cotización se usa el precio que pusiste a mano o el de tu última operación, avisando: nunca un precio inventado.
 - **Cuándo**: al abrir la app, al volver a ella y cada 15 min con ella delante (con el plan gratis, como mucho una vez por hora). Nunca en segundo plano. Fuera de horario, el último cierre con «mercado cerrado»; siempre a la vista de cuándo es cada precio y si está desactualizado. Ante 402, 429, sin conexión o tiempo agotado, espera escalonada y los últimos precios guardados.
-- **Qué sale del móvil**: ISIN, símbolos y monedas. Nunca importes, acciones, saldos ni movimientos: una prueba E2E compara las peticiones reales con la lista exacta permitida y otra comprueba que, apagadas, no hay ninguna.
+- **Qué sale del móvil**: ISIN, símbolos, monedas y lo que escribes en el buscador. Nunca importes, acciones, saldos ni movimientos: una prueba E2E compara las peticiones reales con la lista exacta permitida y otra comprueba que, apagadas, no hay ninguna.
 - **La clave nunca toca la parte web**: se pega en un cuadro nativo de Android, se cifra con AES-GCM y una llave del Android Keystore y solo la usa el plugin `MarketDataPlugin`, que construye las URL desde una lista cerrada (`MarketRequests.java`, con pruebas JUnit): solo `eodhd.com` y `data-api.ecb.europa.eu`, solo HTTPS, sin seguir redirecciones, con tiempo y tamaño acotados. EODHD solo admite la clave como parámetro de la URL: esa URL existe únicamente dentro del plugin (no se registra, no vuelve a la interfaz y, sin redirecciones, no puede acabar en otro sitio), y al BCE nunca se le manda. La parte web sigue con `connect-src 'self'`.
 - **Todo lo que llega se valida** con un esquema (números finitos y en rango, fechas reales, códigos con formato, textos limpios y acotados) y se pinta como texto: ni `innerHTML` ni `v-html`. Dinero con decimales exactos.
 
@@ -56,6 +57,16 @@ Apagadas de serie y solo en la app de Android. Al activarlas, una pantalla expli
 - **Precio de ese día**: con las cotizaciones en línea, el cierre de ese día (o el anterior más cercano si su bolsa no abrió) y, si no cotiza en euros, el cambio del BCE de ese día. Para no revelar las fechas de tus compras se pide una ventana que acaba hoy (40 días, o un año si hace falta) y la serie del BCE como «últimas N observaciones». Sin precio de ese día la compra espera y puedes ponerlo tú; nunca se inventa.
 - **Cuadre con el CSV**: una compra real del mismo valor e importe a ±5 días sustituye a la estimada. Si el archivo cubría su fecha y no hay ninguna, te la enseña: mantenerla, quitarla (no se volverá a apuntar) o decir cuál es la real. Si importas antes de que la app la apunte, no se estima nada.
 - **Pausar, editar y borrar**: un plan guarda tramos con su importe y su día. Pausar cierra el tramo, reanudar abre otro desde hoy y editar cuenta desde hoy; borrar deja de apuntar y conserva lo apuntado. Las compras estimadas van con tus datos y en la copia de seguridad.
+
+## Buscador de mercado
+
+En Cartera, con las cotizaciones en línea encendidas.
+
+- **Buscar** por nombre, símbolo o ISIN. Se busca al dejar de escribir (450 ms), no con cada tecla, y antes de enviar se quita todo lo que no sea letras, números, espacios y `. & ' -`, lo mismo que acepta el plugin. Una búsqueda repetida en la misma semana sale de la caché sin gastar peticiones, aunque cambien mayúsculas o acentos. Un valor sale una vez aunque cotice en veinte bolsas, con el mercado en euros si lo hay; con el plan gratuito, la hoja dice cuántas peticiones quedan hoy.
+- **Ficha**: precio, variación del día, equivalencia en euros al cambio del BCE y gráfica de 1S, 1M, 1A y Máx. con una sola petición de cierres diarios por valor y día (una ventana fija que acaba hoy: 30 años, o el último año con el plan gratuito, que no da más). 1D usa datos intradía (5 peticiones, de las últimas 36 horas), que solo dan algunos planes de pago; con el gratuito ni se piden y la ficha lo explica. La gráfica se recorre con el teclado, anuncia el precio a los lectores de pantalla y tiene su tabla de datos.
+- **Seguir**: hasta 50 valores en una lista con precio y variación del día, refrescados con la misma pauta y el mismo presupuesto de peticiones que la cartera.
+- **Apuntar una compra** o **crear un plan** desde la ficha, aunque aún no tengas ese valor. La compra apuntada entra en la cartera como estimada, con el precio que pongas (de serie, el actual en euros), y al importar el CSV del bróker la real la sustituye, como con los planes; si el archivo cubría su fecha y no aparece, el informe de importación lo dice. Se quita desde Movimientos.
+- **Todo lo del proveedor es texto**: nombres, bolsas y monedas pasan por el mismo esquema que las cotizaciones y se pintan como texto (una prueba E2E busca un nombre con HTML y comprueba que no se ejecuta).
 
 ## Cómo está hecho
 
@@ -99,9 +110,11 @@ app/                  Vue 3 + TypeScript + Vite · Capacitor 8 (Android, target 
   src/core/import/    importadores: registro, Trade Republic, CaixaBank, Revolut, N26, Norma 43,
                       mapeo genérico; lectores de CSV, .xls y .xlsx (ZIP y XML propios)
   src/core/market/    cotizaciones: proveedor EODHD, cambio del BCE, horarios de bolsa, valoración,
-                      cuándo refrescar, caché y ajustes (todo validado y probado sin red)
-  src/core/plans/     planes de inversión: calendario (festivos, días 29-31), ejecuciones, estimadas y cuadre
-  src/market.ts       servicio de cotizaciones: refresco, cuota, esperas tras errores, precios efectivos
+                      cuándo refrescar, caché, ajustes y buscador (todo validado y probado sin red)
+  src/core/plans/     planes de inversión: calendario (festivos, días 29-31), ejecuciones, estimadas, compras
+                      apuntadas a mano y cuadre con el CSV
+  src/market.ts       servicio de cotizaciones: refresco, cuota, esperas tras errores, precios efectivos,
+                      búsqueda, gráficas y lista de seguimiento
   src/plans.ts        planes en marcha: apunta lo que toca con el precio de su día
   src/native/         puente con Android: «Compartir → Cuadre», recordatorios y cotizaciones
   native/android/     código nativo propio (plugins ShareIntent y MarketData, almacén de la clave y sus
@@ -145,11 +158,11 @@ Requisitos: Node ≥ 22.18 (ejecuta TypeScript directamente) y, para Android, An
 cd app
 npm ci --ignore-scripts
 npm run dev              # http://localhost:5173 (en web, los datos van a IndexedDB)
-npm test                 # 402 pruebas unitarias (importadores, Excel, FIFO, Renta, copias, cotizaciones, planes, fuzz, rendimiento)
+npm test                 # 419 pruebas unitarias (importadores, Excel, FIFO, Renta, copias, cotizaciones, planes, buscador, fuzz, rendimiento)
 npm run typecheck        # vue-tsc, también las pruebas y los scripts
 npm run build:site       # build de la app + web completa en ../site-dist
 npx playwright install chromium   # la primera vez y cada vez que suba Playwright
-npm run test:e2e         # 130 pruebas E2E en móvil (Pixel 7) y escritorio, sobre el build real
+npm run test:e2e         # 148 pruebas E2E en móvil (Pixel 7) y escritorio, sobre el build real
 ```
 
 Capturas e imágenes, siempre con los datos de ejemplo:
@@ -160,7 +173,7 @@ npx playwright test -c playwright.store.config.ts -g 1200x630        # solo la i
 npx vite build && npx playwright test -c playwright.readme.config.ts # imágenes del README (docs/assets, claro y oscuro)
 ```
 
-Las imágenes del README son WebP con fondo transparente, una por tema; el README elige la de cada tema con `<picture>`. Las de cotizaciones y planes usan el transporte simulado de las pruebas E2E (`e2e/market-fake.ts`, que solo funciona en `localhost`) y el CSV inventado de las pruebas: no se pide nada a internet.
+Las imágenes del README son WebP con fondo transparente, una por tema; el README elige la de cada tema con `<picture>`. Las de cotizaciones, planes y buscador usan el transporte simulado de las pruebas E2E (`e2e/market-fake.ts`, que solo funciona en `localhost`) y el CSV inventado de las pruebas: no se pide nada a internet.
 
 ## CI/CD (GitHub Actions)
 
@@ -224,6 +237,7 @@ Lo que falta para publicar está en [STORE.md](../STORE.md).
 ## Limitaciones conocidas
 
 - Los exports no traen cotizaciones: sin las cotizaciones en línea (solo en Android), el precio actual se introduce a mano.
+- Lo que da el buscador depende del plan de EODHD de cada usuario: con el gratuito, 20 peticiones al día, un año de histórico en las gráficas y sin gráfica del día.
 - Algunos tipos de movimiento no aparecían en los archivos de prueba. Si al importar ves «movimientos que la app aún no sabe interpretar», se cuentan como gasto o ingreso según su signo; para reconocerlos hay que añadirlos en `src/core/import/tr.ts` (códigos de Trade Republic) o `src/core/import/infer.ts` (conceptos de extractos bancarios).
 - Aún no se leen OFX, CAMT.053 ni `.ods`. Para `.xlsx` hace falta un navegador del sistema (Android System WebView) de 2022 o posterior; si es más antiguo, la app lo dice.
 - La versión web no aparece en «Compartir» (haría falta un service worker) ni tiene recordatorios: en la web se usa «Importar».

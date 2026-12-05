@@ -18,6 +18,8 @@ import type { AppData, RawTx, Tx } from "../types";
 import { occurrences } from "./calendar";
 
 export const PLAN_SOURCE = "plan";
+/** Compra que apuntas tú desde el buscador («Apuntar una compra»): estimada hasta que llegue la real. */
+export const MANUAL_SOURCE = "manual";
 export const MAX_PLANS = 50;
 const MAX_SEGMENTS = 100;
 const MAX_KEYS = 600;
@@ -62,7 +64,7 @@ export interface PlanRun {
 export class PlanError extends Error {}
 
 export const runTxId = (planId: string, key: string) => `${PLAN_SOURCE}:${planId}:${key}`;
-export const isEstimated = (t: Pick<Tx, "source">) => t.source === PLAN_SOURCE;
+export const isEstimated = (t: Pick<Tx, "source">) => t.source === PLAN_SOURCE || t.source === MANUAL_SOURCE;
 /** «plan:<id>:<fecha>» → partes (null si el id no es de un plan). */
 export function parseRunTxId(id: string): { planId: string; key: string } | null {
   const m = /^plan:([a-z0-9-]{4,40}):(\d{4}-\d{2}-\d{2})$/.exec(id);
@@ -356,6 +358,48 @@ export function estimateTx(run: PlanRun, priceEur: string, opts: { assetClass?: 
   };
 }
 
+// ---------- Compras apuntadas a mano ----------
+
+export interface ManualBuyInput {
+  isin: string;
+  name: string;
+  date: string;
+  amount: string; // euros invertidos
+  price: string; // precio por acción en euros
+}
+
+/** Compra que apuntas tú (desde el buscador): estimada hasta que el CSV del bróker traiga la real. */
+export function manualBuyTx(data: AppData, input: ManualBuyInput, id: string, today: string): RawTx {
+  if (!/^[a-f0-9]{10}$/.test(id)) throw new PlanError("Identificador no válido.");
+  if (!ISIN_RE.test(input.isin) || isDemoSymbol(input.isin)) throw new PlanError("Ese valor no tiene ISIN: no se puede apuntar.");
+  const amount = validAmount(input.amount);
+  if (!amount) throw new PlanError("El importe tiene que estar entre 1 € y 1.000.000 €, con dos decimales como mucho.");
+  const date = isoDate(input.date);
+  if (!date || date > today || daysBetweenIso(date, today) > 366) throw new PlanError("La fecha tiene que ser de este último año y no futura.");
+  const p = input.price.trim().replace(",", ".");
+  if (!DECIMAL_RE.test(p) || !big(p).gt(0) || big(p).gt(10_000_000)) throw new PlanError("Escribe el precio por acción en euros.");
+  const run: PlanRun = { planId: "manual", key: date, date, amount, day: 1, isin: input.isin, name: text(input.name, 120) || input.isin, account: accountFor(data, input.isin) };
+  const base = estimateTx(run, p);
+  return {
+    ...base,
+    id: `${MANUAL_SOURCE}:${id}`,
+    source: MANUAL_SOURCE,
+    ts: `${date}T12:00:00.000Z`,
+    recurring: false,
+    sourceType: "Compra apuntada a mano (estimada)",
+    description: "Apuntada a mano, con el precio que pusiste",
+  };
+}
+
+/** Quitar una compra estimada: la de un plan no se volverá a apuntar; la tuya, simplemente se borra. */
+export function removeEstimate(data: AppData, txId: string): AppData {
+  const ref = parseRunTxId(txId);
+  if (ref) return resolveDispute(data, ref.planId, ref.key, "drop");
+  const t = data.transactions.find((x) => x.id === txId);
+  if (!t || t.source !== MANUAL_SOURCE) throw new PlanError("Solo se pueden quitar compras estimadas.");
+  return { ...data, transactions: data.transactions.filter((x) => x.id !== txId) };
+}
+
 // ---------- Cuadre con el CSV ----------
 
 export interface Reconciled {
@@ -364,6 +408,8 @@ export interface Reconciled {
   replaced: number;
   /** Estimadas que no casan con nada de un archivo que cubría su fecha. */
   disputed: { planId: string; key: string; txId: string }[];
+  /** Compras apuntadas a mano que no casan con nada del archivo (siguen como estimadas). */
+  manualUnmatched: string[];
 }
 
 /**
@@ -372,21 +418,25 @@ export interface Reconciled {
  */
 export function reconcile(data: AppData, covered: readonly { account: string; from: string; to: string }[]): Reconciled {
   const estimates = data.transactions.filter(isEstimated);
-  if (!estimates.length) return { data, replaced: 0, disputed: [] };
+  if (!estimates.length) return { data, replaced: 0, disputed: [], manualUnmatched: [] };
   const claimed = new Set<string>();
   const drop = new Set<string>();
   const closeKeys: { planId: string; key: string }[] = [];
   const dispute: { planId: string; key: string; txId: string }[] = [];
+  const manualUnmatched: string[] = [];
   for (const e of [...estimates].sort((a, b) => (a.date < b.date ? -1 : 1))) {
     const ref = parseRunTxId(e.id);
-    if (!ref) continue;
+    const manual = e.source === MANUAL_SOURCE;
+    if (!ref && !manual) continue;
     const real = matchingBuys(data.transactions, { isin: e.symbol, date: e.date, amount: big(e.amount).abs().toFixed(2) }, claimed)[0];
+    const inFile = covered.some((c) => c.account === e.account && e.date >= c.from && e.date <= c.to);
     if (real) {
       claimed.add(real.id);
       drop.add(e.id);
-      closeKeys.push(ref);
-    } else if (covered.some((c) => c.account === e.account && e.date >= c.from && e.date <= c.to)) {
-      dispute.push({ ...ref, txId: e.id });
+      if (ref) closeKeys.push(ref);
+    } else if (inFile) {
+      if (ref) dispute.push({ ...ref, txId: e.id });
+      else manualUnmatched.push(e.id);
     }
   }
   let next: AppData = drop.size ? { ...data, transactions: data.transactions.filter((t) => !drop.has(t.id)) } : data;
@@ -401,7 +451,7 @@ export function reconcile(data: AppData, covered: readonly { account: string; fr
     );
   }
   const already = new Set(data.plans.flatMap((p) => p.disputed.map((k) => `${p.id}:${k}`)));
-  return { data: next, replaced: drop.size, disputed: dispute.filter((d) => !already.has(`${d.planId}:${d.key}`)) };
+  return { data: next, replaced: drop.size, disputed: dispute.filter((d) => !already.has(`${d.planId}:${d.key}`)), manualUnmatched };
 }
 
 /** Lo que decides sobre una estimada que no casó: dejarla, quitarla (no se hizo) o decir cuál es la real. */

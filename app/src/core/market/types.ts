@@ -52,13 +52,24 @@ export interface InstrumentOverride {
   updatedAt: string;
 }
 
+/** Valor de tu lista de seguimiento (buscador de mercado). */
+export interface WatchItem {
+  code: string;
+  name: string;
+  isin: string | null;
+  currency: string;
+  type: ListingType;
+  addedAt: string;
+}
+
 export interface MarketSettings {
   enabled: boolean; // interruptor «Cotizaciones en línea» (apagado por defecto)
   consentAt: string | null; // cuándo aceptaste la pantalla que explica qué se envía
   overrides: InstrumentOverride[];
+  watchlist: WatchItem[];
 }
 
-export const emptyMarketSettings = (): MarketSettings => ({ enabled: false, consentAt: null, overrides: [] });
+export const emptyMarketSettings = (): MarketSettings => ({ enabled: false, consentAt: null, overrides: [], watchlist: [] });
 
 /** Cuota del proveedor (EODHD: llamadas al día, se reinicia a medianoche GMT). */
 export interface AccountInfo {
@@ -77,6 +88,7 @@ export type MarketRequest =
   | { endpoint: "eodhd.eod"; code: string; from: string; to: string }
   | { endpoint: "eodhd.search"; query: string; limit: number }
   | { endpoint: "eodhd.user" }
+  | { endpoint: "eodhd.intraday"; code: string; from: number; to: number }
   | { endpoint: "ecb.fx"; currencies: string[]; last?: number };
 
 export interface MarketResponse {
@@ -122,7 +134,11 @@ export interface QuoteProvider {
   quotes(listings: readonly Pick<Listing, "code" | "type" | "currency">[], now: Date): Promise<QuoteResult>;
   account(): Promise<AccountInfo>;
   /** Cierres diarios en una ventana que acaba hoy (nunca fechas tuyas): para el precio de un día pasado. */
-  history(listing: Pick<Listing, "code">, from: string, to: string): Promise<{ date: string; close: string }[]>;
+  history(listing: Pick<Listing, "code">, from: string, to: string, maxBars?: number): Promise<{ date: string; close: string }[]>;
+  /** Buscador: lo que escribes (ya limpio con normalizeQuery). Todos los listados, sin agrupar. */
+  search(query: string): Promise<Listing[]>;
+  /** Precios del día cada 5 minutos (instantes en segundos; solo en planes con datos intradía). */
+  intraday(listing: Pick<Listing, "code">, from: number, to: number): Promise<{ t: number; close: string }[]>;
   /** Cuántas llamadas de cuota gasta pedir estos precios (para no pasarse del límite diario). */
   cost(listings: readonly Pick<Listing, "code" | "type">[]): number;
 }

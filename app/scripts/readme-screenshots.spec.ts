@@ -141,6 +141,35 @@ for (const scheme of ["light", "dark"] as const) {
       await shot("si-vendo-en-vivo");
       await compose(browser, scheme === "dark", { cartera: ["posiciones", "si-vendo-en-vivo"], planes: ["plan-nuevo", "planes"] }, shots);
     });
+
+    test(`imágenes del buscador (${scheme})`, async ({ page, browser }) => {
+      const { shots, shot } = camera(page);
+      await start(page);
+      await hide(page);
+      await enable(page);
+      await tab(page, "cartera");
+      await page.getByTestId("market-open").click();
+      const search = page.getByRole("dialog", { name: "Buscar en el mercado" });
+      await search.getByTestId("market-query").fill("nvidia");
+      await expect(search.getByTestId("market-result")).toHaveCount(1);
+      await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+      await shot("buscar");
+      await search.getByTestId("market-result").click();
+      const asset = page.getByRole("dialog", { name: "NVIDIA Corporation" });
+      await expect(asset.getByTestId("price-chart")).toBeVisible();
+      await asset.getByTestId("range-1A").click();
+      await expect(asset.getByTestId("price-chart")).toBeVisible();
+      await shot("ficha");
+      await asset.getByTestId("asset-watch").click();
+      await expect(asset.getByTestId("asset-watch")).toHaveAttribute("aria-pressed", "true");
+      await page.keyboard.press("Escape");
+      await page.keyboard.press("Escape");
+      await expect(page.getByTestId("watch-row")).toHaveCount(1);
+      await scrollTo(page, heading("Mercado"));
+      await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+      await shot("mercado");
+      await compose(browser, scheme === "dark", { buscador: ["buscar", "ficha", "mercado"] }, shots);
+    });
   });
 }
 

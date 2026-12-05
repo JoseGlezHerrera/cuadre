@@ -76,6 +76,22 @@ Tienes la nómina en un banco, la tarjeta en otro y lo que inviertes en un brók
   </picture>
 </p>
 
+### Descubre otros valores
+
+- **Busca acciones, ETF e índices** por nombre, símbolo o ISIN. Cada valor sale una vez, aunque cotice en veinte bolsas, y con el mercado en euros si lo hay.
+- **Su ficha:** precio, variación del día y gráfica de una semana, un mes, un año o todo su histórico. Con la clave gratuita de EODHD, el histórico es del último año y no hay gráfica del día.
+- **Síguelos** en una lista con su precio y lo que se han movido hoy.
+- **Apunta una compra o crea un plan** desde la ficha, aunque aún no tengas ese valor. La compra entra en tu cartera como estimada y, al importar el extracto del bróker, la real la sustituye.
+
+Necesita las cotizaciones en línea (solo en Android).
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/buscador-oscuro.webp" />
+    <img src="docs/assets/buscador-claro.webp" width="100%" alt="El buscador con un resultado, la ficha del valor con su precio, la variación del día y la gráfica de un año, y la lista de valores que sigues en Cartera. Precios inventados, de las pruebas de la app." />
+  </picture>
+</p>
+
 ### Prepara la Renta
 
 - **Lo que te tocará pagar por el ahorro**: intereses, dividendos y ganancias o pérdidas de tus ventas por FIFO, con la cuota estimada según los tramos del 19 al 30 % y las retenciones que ya te hicieron.
@@ -114,7 +130,7 @@ Cuadre está hecha para que no tengas que fiarte de nadie con tus movimientos.
 - **Fuera de la nube.** Tus datos no van en la copia automática de Google ni pasan solos a otro móvil. Las copias de seguridad las haces tú, cuando quieras, y decides dónde guardarlas.
 - **Sin las contraseñas de tu banco.** No conectas tu cuenta: importas el archivo que ya te da tu banco.
 
-**La única excepción son las cotizaciones en línea, y son opcionales.** Vienen apagadas y, antes de activarlas, la app te explica qué se envía y a quién. Si las activas, solo salen del móvil los códigos de tus valores (ISIN y símbolos de bolsa) y sus monedas: los precios se piden a EODHD con tu propia clave y el cambio de divisas, al Banco Central Europeo. Para el precio de las compras de tus planes se piden los cierres de las últimas semanas, nunca las fechas de tus compras. Nunca importes, acciones, saldos ni movimientos, y nunca en segundo plano. Apagadas, Cuadre no se conecta a nada.
+**La única excepción son las cotizaciones en línea, y son opcionales.** Vienen apagadas y, antes de activarlas, la app te explica qué se envía y a quién. Si las activas, solo salen del móvil los códigos de tus valores (ISIN y símbolos de bolsa), sus monedas y lo que escribes en el buscador: los precios y las búsquedas van a EODHD, con tu propia clave, y el cambio de divisas, al Banco Central Europeo. Para el precio de las compras de tus planes se piden los cierres de las últimas semanas, nunca las fechas de tus compras. Nunca importes, acciones, saldos ni movimientos, y nunca en segundo plano. Apagadas, Cuadre no se conecta a nada.
 
 Todos los detalles, en la [política de privacidad](https://joseglezherrera.github.io/cuadre/privacidad.html).
 
@@ -144,7 +160,7 @@ OFX, CAMT.053, `.ods`, PDF y Excel con contraseña todavía no se leen: si los i
 ## Preguntas frecuentes
 
 **¿Es seguro?**<br />
-Tus movimientos no salen del móvil: no hay servidor al que enviarlos ni cuenta que te puedan robar. Se guardan en el espacio privado de la app, fuera de la copia en la nube, y Cuadre valida campo a campo cada archivo que importas antes de guardar nada. Si activas las cotizaciones, solo salen los códigos de tus valores, y tu clave de EODHD se guarda cifrada en el almacén de claves del móvil. Si encuentras un fallo de seguridad, cuéntamelo en privado como explica [SECURITY.md](SECURITY.md).
+Tus movimientos no salen del móvil: no hay servidor al que enviarlos ni cuenta que te puedan robar. Se guardan en el espacio privado de la app, fuera de la copia en la nube, y Cuadre valida campo a campo cada archivo que importas antes de guardar nada. Si activas las cotizaciones, solo salen los códigos de tus valores y lo que buscas, y tu clave de EODHD se guarda cifrada en el almacén de claves del móvil. Si encuentras un fallo de seguridad, cuéntamelo en privado como explica [SECURITY.md](SECURITY.md).
 
 **¿Es gratis?**<br />
 Sí. Sin anuncios, sin suscripciones y sin compras dentro de la app. Las cotizaciones en línea usan tu propia clave de EODHD, que es gratuita (20 peticiones al día); EODHD tiene planes de pago si quieres más, pero Cuadre no cobra nada. Si te resulta útil, puedes [apoyarla](#apoya-cuadre).
@@ -166,9 +182,6 @@ No. Cuadre te da cálculos orientativos para que sepas por dónde vas, pero no e
 
 ## Próximamente
 
-Estas funciones ya están hechas y llegarán en las próximas versiones:
-
-- **Buscador de mercado:** acciones, ETF e índices con su precio y su gráfica. Puedes seguirlos y, desde su ficha, apuntar una compra o crear un plan.
 - **Google Play:** la app se está preparando para publicarse allí.
 
 ## Apoya Cuadre

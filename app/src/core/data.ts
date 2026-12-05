@@ -5,7 +5,7 @@ import { TR_ACCOUNT, TR_SOURCE, fromTrRow, type TrRow } from "./import/tr";
 import type { ImportParse } from "./import/types";
 import { DECIMAL_RE, big, cashDelta } from "./money";
 import { readMarketSettings } from "./market/settings";
-import { PLAN_SOURCE, readPlans } from "./plans/plans";
+import { MANUAL_SOURCE, PLAN_SOURCE, readPlans } from "./plans/plans";
 import { readAccountPrefs } from "./reminders";
 import {
   DEFAULT_SELL_FEE,
@@ -96,7 +96,7 @@ function withTransferLinks(txs: Tx[]): Tx[] {
 
 // Extractos bancarios (todo menos Trade Republic y la demo): sus ids salen del contenido, y cada formato
 // de un mismo banco (el Excel y la Norma 43 de CaixaBank) usa campos distintos
-const isStatement = (t: Pick<RawTx, "source">) => t.source !== TR_SOURCE && t.source !== DEMO_SOURCE && t.source !== PLAN_SOURCE;
+const isStatement = (t: Pick<RawTx, "source">) => t.source !== TR_SOURCE && t.source !== DEMO_SOURCE && t.source !== PLAN_SOURCE && t.source !== MANUAL_SOURCE;
 const statementKey = (t: RawTx) => `${t.account}\u0001${t.date}\u0001${cashDelta(t).toFixed()}`;
 
 /**

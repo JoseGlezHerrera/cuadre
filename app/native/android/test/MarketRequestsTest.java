@@ -89,6 +89,9 @@ public class MarketRequestsTest {
         assertEquals("https://eodhd.com/api/search/US67066G1040?fmt=json&limit=50", MarketRequests.build("eodhd.search", args("query", "US67066G1040", "limit", 50)).url);
         assertEquals("https://eodhd.com/api/search/Nestl%C3%A9%20SA?fmt=json&limit=20", MarketRequests.build("eodhd.search", args("query", "Nestlé SA", "limit", 20)).url);
         assertEquals("https://eodhd.com/api/user", MarketRequests.build("eodhd.user", args()).url);
+        assertEquals(
+            "https://eodhd.com/api/intraday/NVDA.US?fmt=json&interval=5m&from=1780200000&to=1780300000",
+            MarketRequests.build("eodhd.intraday", args("code", "NVDA.US", "from", 1780200000, "to", 1780300000)).url);
         MarketRequests.Built fx = MarketRequests.build("ecb.fx", args("currencies", Arrays.asList("USD", "GBP")));
         assertEquals("https://data-api.ecb.europa.eu/service/data/EXR/D.GBP+USD.EUR.SP00.A?lastNObservations=1&detail=dataonly&format=csvdata", fx.url);
         assertFalse(fx.needsKey);
@@ -151,6 +154,15 @@ public class MarketRequestsTest {
         StringBuilder longQuery = new StringBuilder();
         for (int i = 0; i < 41; i++) longQuery.append('a');
         rejected("eodhd.search", args("query", longQuery.toString(), "limit", 5));
+    }
+
+    @Test
+    public void rechazaVentanasIntradiaRaras() {
+        rejected("eodhd.intraday", args("code", "NVDA.US", "from", 1780300000, "to", 1780200000));
+        rejected("eodhd.intraday", args("code", "NVDA.US", "from", 1780000000, "to", 1781000000)); // más de una semana
+        rejected("eodhd.intraday", args("code", "NVDA.US", "from", 5, "to", 100));
+        rejected("eodhd.intraday", args("code", "NVDA.US", "from", 1780200000));
+        rejected("eodhd.intraday", args("code", "../user", "from", 1780200000, "to", 1780300000));
     }
 
     @Test

@@ -5,6 +5,7 @@ import EmptyState from "../components/EmptyState.vue";
 import Icon from "../components/Icon.vue";
 import InstrumentSheet from "../components/InstrumentSheet.vue";
 import Money from "../components/Money.vue";
+import MarketSection from "../components/MarketSection.vue";
 import PlansSection from "../components/PlansSection.vue";
 import SellSheet from "../components/SellSheet.vue";
 import { ERROR_HELP, ago, exchangeName, fxText, nativeMoney, priceNote, whenText } from "../core/market/labels";
@@ -373,6 +374,7 @@ const sellSymbol = ref<string | null>(null);
       <span>{{ w }}</span>
     </div>
 
+    <MarketSection />
     <PlansSection />
 
     <SellSheet :symbol="sellSymbol" @close="sellSymbol = null" />

@@ -78,6 +78,22 @@ Your salary lands in one bank, you pay with a card from another and you invest t
   </picture>
 </p>
 
+### Discover other securities
+
+- **Search stocks, ETFs and indices** by name, ticker or ISIN. Each security shows up once, even if it trades on twenty exchanges, and on a euro market when there is one.
+- **Its page:** price, today's change and a chart for one week, one month, one year or its full history. With a free EODHD key, the history covers the last year and there is no intraday chart.
+- **Follow them** in a list with their price and today's change.
+- **Log a purchase or create a plan** from its page, even if you don't own that security yet. The purchase goes into your portfolio as an estimate and, when you import your broker's statement, the real one replaces it.
+
+Requires online quotes (Android only).
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/buscador-oscuro.webp" />
+    <img src="docs/assets/buscador-claro.webp" width="100%" alt="The search with one result, the security's page with its price, today's change and a one-year chart, and the list of securities you follow in the portfolio. Made-up prices, from the app's tests." />
+  </picture>
+</p>
+
 ### Get ready for your tax return
 
 - **What you will owe on savings income**: interest, dividends and gains or losses from your sales (FIFO), with the estimated tax under the 19% to 30% brackets and the withholdings already taken.
@@ -116,7 +132,7 @@ Cuadre is built so you don't have to trust anyone with your transactions.
 - **Kept out of the cloud.** Your data is not included in Google's automatic backup and does not move to another phone on its own. You make backups yourself, whenever you want, and choose where to keep them.
 - **No bank passwords.** You don't connect your account: you import the file your bank already gives you.
 
-**The only exception is online quotes, and they are optional.** They are off by default and, before you turn them on, the app explains what is sent and to whom. If you turn them on, the only things that leave your phone are the codes of your securities (ISIN and ticker symbols) and their currencies: prices are requested from EODHD with your own key, and exchange rates from the European Central Bank. To price the purchases in your plans, the app asks for the closing prices of the last few weeks, never the dates of your purchases. Never amounts, shares, balances or transactions, and never in the background. When they are off, Cuadre doesn't connect to anything.
+**The only exception is online quotes, and they are optional.** They are off by default and, before you turn them on, the app explains what is sent and to whom. If you turn them on, the only things that leave your phone are the codes of your securities (ISIN and ticker symbols), their currencies and what you type in the search: prices and searches go to EODHD, with your own key, and exchange rates to the European Central Bank. To price the purchases in your plans, the app asks for the closing prices of the last few weeks, never the dates of your purchases. Never amounts, shares, balances or transactions, and never in the background. When they are off, Cuadre doesn't connect to anything.
 
 All the details are in the [privacy policy](https://joseglezherrera.github.io/cuadre/privacidad.html) (in Spanish, with a summary in English).
 
@@ -146,7 +162,7 @@ Want to see it working before using your own data? When you open it, tap "Probar
 ## FAQ
 
 **Is it safe?**<br />
-Your transactions never leave your phone: there is no server to send them to and no account to be stolen. They are stored in the app's private storage, out of the cloud backup, and Cuadre checks every imported file field by field before saving anything. If you turn on quotes, only the codes of your securities leave the phone, and your EODHD key is stored encrypted in the phone's keystore. If you find a security issue, please report it privately as explained in [SECURITY.md](SECURITY.md).
+Your transactions never leave your phone: there is no server to send them to and no account to be stolen. They are stored in the app's private storage, out of the cloud backup, and Cuadre checks every imported file field by field before saving anything. If you turn on quotes, only the codes of your securities and what you search for leave the phone, and your EODHD key is stored encrypted in the phone's keystore. If you find a security issue, please report it privately as explained in [SECURITY.md](SECURITY.md).
 
 **Is it free?**<br />
 Yes. No ads, no subscriptions and no in-app purchases. Online quotes use your own EODHD key, which is free (20 requests a day); EODHD has paid plans if you want more, but Cuadre doesn't charge anything. If you find it useful, you can [support it](#support-cuadre).
@@ -168,9 +184,6 @@ No. Cuadre gives you estimates so you know where you stand, but it is not financ
 
 ## Coming soon
 
-These features are already built and will arrive in the next versions:
-
-- **Market search:** stocks, ETFs and indices with their price and chart. Follow them and, from their page, log a purchase or create a plan.
 - **Google Play:** the app is getting ready to be published there.
 
 ## Support Cuadre

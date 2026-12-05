@@ -9,7 +9,7 @@ import { store } from "../store";
 import { errorText, notify } from "../ui";
 import Sheet from "./Sheet.vue";
 
-const props = defineProps<{ open: boolean; plan: InvestmentPlan | null; isin?: string | null }>();
+const props = defineProps<{ open: boolean; plan: InvestmentPlan | null; asset?: { isin: string; name: string } | null }>();
 const emit = defineEmits<{ close: [] }>();
 
 const uid = useId();
@@ -29,6 +29,9 @@ const assets = computed(() => {
     const prev = byIsin.get(t.symbol);
     if (!prev || t.ts > prev.ts) byIsin.set(t.symbol, { isin: t.symbol, name: t.name || t.symbol, ts: t.ts });
   }
+  // Un valor del buscador que aún no tienes
+  const a = props.asset;
+  if (a && isQueryableIsin(a.isin) && !byIsin.has(a.isin)) byIsin.set(a.isin, { isin: a.isin, name: a.name, ts: "" });
   return [...byIsin.values()].sort((a, b) => a.name.localeCompare(b.name, "es"));
 });
 
@@ -42,7 +45,7 @@ watch(
       amount.value = props.plan.amount.replace(".", ",");
       day.value = props.plan.day;
     } else {
-      isin.value = props.isin ?? assets.value[0]?.isin ?? "";
+      isin.value = props.asset?.isin ?? assets.value[0]?.isin ?? "";
       amount.value = "";
       day.value = Number(today().slice(8, 10));
       start.value = today();
