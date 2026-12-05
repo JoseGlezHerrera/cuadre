@@ -4,6 +4,8 @@ import { accountStatuses } from "./core/accounts";
 import * as ops from "./core/data";
 import { ImportError, MAX_FILE_BYTES, type InputFile } from "./core/import/bytes";
 import { parseWithProfile, type MappingSuggestion } from "./core/import/generic";
+import { clearOverride, setMarketEnabled, setOverride } from "./core/market/settings";
+import type { Listing } from "./core/market/types";
 import { analyzeFile } from "./core/import/index";
 import type { BalanceBreak } from "./core/import/statement";
 import type { ImportParse, Table } from "./core/import/types";
@@ -248,6 +250,16 @@ export const store = {
 
   setPrice(symbol: string, price: string) {
     return commit((d) => ops.setPrice(d, symbol, price), "Precio guardado");
+  },
+
+  /** Cotizaciones en línea: encenderlas guarda cuándo viste qué se envía (sin eso no se encienden nunca). */
+  setMarketEnabled(on: boolean) {
+    return commit((d) => setMarketEnabled(d, on, new Date()));
+  },
+
+  /** Cotización de un valor: un listado concreto, ninguna («sin precio automático») o la automática. */
+  setInstrument(isin: string, choice: Pick<Listing, "code" | "currency" | "name"> | null | "auto") {
+    return commit((d) => (choice === "auto" ? clearOverride(d, isin) : setOverride(d, isin, choice, new Date())), "Cotización cambiada");
   },
 
   loadDemo() {

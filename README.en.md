@@ -7,7 +7,7 @@
 <h1 align="center">Cuadre</h1>
 
 <p align="center">
-  <b>Your banks and your broker in one app: how much you have left each month, how your portfolio is doing and how much tax you will owe, without your data ever leaving your phone.</b>
+  <b>Your banks and your broker in one app: how much you have left each month, how your portfolio is doing and how much tax you will owe, without your transactions ever leaving your phone.</b>
 </p>
 
 <p align="center">
@@ -52,7 +52,8 @@ Your salary lands in one bank, you pay with a card from another and you invest t
 
 ### See how your portfolio is doing
 
-- **Value, cost and gain** of every position, with FIFO cost including fees, plus what you have already made from your sales. You enter the current price yourself (automatic quotes are coming soon).
+- **Value, cost and gain** of every position, with FIFO cost including fees, plus what you have already made from your sales.
+- **Automatic prices, if you want them (Android).** With online quotes turned on, your portfolio value and today's change update on their own, with a 15 to 20 minute delay and always showing how recent each price is. Outside market hours, the last close with "market closed". If you don't turn them on, you enter the price yourself.
 - **Allocation** of your portfolio and **annual return** (IRR) once you have been investing for a year.
 - **What if I sell?**: what would land in your account and what you would really make after the broker fee and Spanish income tax. Also the break-even price, the price you need to make the profit you want, and a warning if the two-month rule applies.
 
@@ -97,11 +98,11 @@ Cuadre is built so you don't have to trust anyone with your transactions.
 
 - **No accounts, no sign-up.** Open the app and use it.
 - **No server.** Files are read on your phone and the data is stored in the app's private storage. Neither the developer nor anyone else can see it.
-- **Nothing leaves your phone.** The app blocks every external connection and has no ads, analytics or third-party SDKs.
+- **Your transactions never leave your phone.** The part of the app that handles your data cannot connect anywhere, and there are no ads, analytics or third-party SDKs.
 - **Kept out of the cloud.** Your data is not included in Google's automatic backup and does not move to another phone on its own. You make backups yourself, whenever you want, and choose where to keep them.
 - **No bank passwords.** You don't connect your account: you import the file your bank already gives you.
 
-When online quotes arrive (see [Coming soon](#coming-soon)), they will be optional and off by default. If you turn them on, the only thing leaving your phone will be the codes of your securities (ISIN and ticker symbols), to ask for their price. Never amounts, balances or transactions.
+**The only exception is online quotes, and they are optional.** They are off by default and, before you turn them on, the app explains what is sent and to whom. If you turn them on, the only things that leave your phone are the codes of your securities (ISIN and ticker symbols) and their currencies: prices are requested from EODHD with your own key, and exchange rates from the European Central Bank. Never amounts, shares, balances or transactions, and never in the background. When they are off, Cuadre doesn't connect to anything.
 
 All the details are in the [privacy policy](https://joseglezherrera.github.io/cuadre/privacidad.html) (in Spanish, with a summary in English).
 
@@ -126,18 +127,18 @@ OFX, CAMT.053, `.ods`, PDF and password-protected Excel files can't be read yet:
 2. **Export your transactions** from your bank's app or website. The table above shows which file to download from each one; for Trade Republic, ideally since you opened the account.
 3. **Share it with Cuadre.** On Android, tap Share on the file and pick Cuadre. You can also use Import inside the app.
 
-Want to see it working before using your own data? When you open it, tap "Probar con datos de ejemplo" (try with sample data).
+Want to see it working before using your own data? When you open it, tap "Probar con datos de ejemplo" (try with sample data). And if you want automatic prices, turn on "Cotizaciones en línea" (online quotes) in Settings and paste your free EODHD key.
 
 ## FAQ
 
 **Is it safe?**<br />
-Your data never leaves your phone: there is no server to send it to and no account to be stolen. It is stored in the app's private storage, out of the cloud backup, and Cuadre checks every imported file field by field before saving anything. If you find a security issue, please report it privately as explained in [SECURITY.md](SECURITY.md).
+Your transactions never leave your phone: there is no server to send them to and no account to be stolen. They are stored in the app's private storage, out of the cloud backup, and Cuadre checks every imported file field by field before saving anything. If you turn on quotes, only the codes of your securities leave the phone, and your EODHD key is stored encrypted in the phone's keystore. If you find a security issue, please report it privately as explained in [SECURITY.md](SECURITY.md).
 
 **Is it free?**<br />
-Yes. No ads, no subscriptions and no in-app purchases. If you find it useful, you can [support it](#support-cuadre).
+Yes. No ads, no subscriptions and no in-app purchases. Online quotes use your own EODHD key, which is free (20 requests a day); EODHD has paid plans if you want more, but Cuadre doesn't charge anything. If you find it useful, you can [support it](#support-cuadre).
 
 **Do I need an account?**<br />
-No. No account, no email and no bank passwords.
+No. No account, no email and no bank passwords. Only if you want automatic prices do you need a free EODHD key.
 
 **Which banks work?**<br />
 Trade Republic, CaixaBank (and imagin), Revolut and N26 are recognised automatically, and so is Norma 43 from any Spanish bank. With any other bank that exports CSV or Excel, you tell Cuadre once what each column is. See the [table of banks](#supported-banks-and-brokers).
@@ -155,7 +156,6 @@ No. Cuadre gives you estimates so you know where you stand, but it is not financ
 
 These features are already built and will arrive in the next versions:
 
-- **Online quotes (optional):** your portfolio value in real time, without typing prices. Android only, off by default, with your own free EODHD key.
 - **Investment plans:** set up "€50 a month in your ETF, on the 2nd" once and Cuadre logs each purchase on its own, as an estimate, until you import your broker's statement and the real one replaces it.
 - **Market search:** stocks, ETFs and indices with their price and chart. Follow them and, from their page, log a purchase or create a plan.
 - **Google Play:** the app is getting ready to be published there.
