@@ -14,7 +14,7 @@ La única excepción es opcional y viene apagada: las **cotizaciones en línea**
 
 Cuando importas un archivo de movimientos (por ejemplo, el export de transacciones de tu bróker), la app lee esos movimientos: fechas, importes, comisiones e impuestos, nombres de comercios, nombre e IBAN de las contrapartes de transferencias, y los valores en los que inviertes. También guarda lo que introduces tú: categorías, reglas, cuentas propias, precios y la comisión por venta.
 
-Si activas las cotizaciones en línea, guarda además la clave de EODHD que pegues (cifrada) y los últimos precios y tipos de cambio descargados.
+Si activas las cotizaciones en línea, guarda además la clave de EODHD que pegues (cifrada) y los últimos precios y tipos de cambio descargados. Si creas planes de inversión, guarda su configuración y las compras que apunta como estimadas.
 
 Se usan únicamente para mostrarte tus resúmenes, tu cartera y las estimaciones fiscales dentro de la app.
 
@@ -28,8 +28,8 @@ Se usan únicamente para mostrarte tus resúmenes, tu cartera y las estimaciones
 
 Vienen apagadas. Antes de activarlas, la app te enseña qué se envía y a quién, y solo se activan si lo aceptas.
 
-- **Qué se envía**: el ISIN de cada valor que tienes en cartera (para encontrar dónde cotiza), los símbolos de bolsa de esos valores (por ejemplo, NVD.F) para pedir su precio, las monedas en las que cotizan (por ejemplo, USD) para pedir el cambio y tu clave de EODHD, solo a EODHD. Como en cualquier conexión a internet, los destinatarios ven la dirección IP de tu red.
-- **Qué no se envía nunca**: importes, número de acciones, precios de compra, saldos, movimientos, IBAN, nombres ni ningún otro dato de tus cuentas.
+- **Qué se envía**: el ISIN de cada valor que tienes en cartera o en un plan de inversión (para encontrar dónde cotiza), los símbolos de bolsa de esos valores (por ejemplo, NVD.F) para pedir su precio, las monedas en las que cotizan (por ejemplo, USD) para pedir el cambio y tu clave de EODHD, solo a EODHD. Para el precio de las compras de tus planes se piden los cierres de una ventana de fechas que acaba hoy (las últimas semanas o el último año), nunca las fechas de tus compras. Como en cualquier conexión a internet, los destinatarios ven la dirección IP de tu red.
+- **Qué no se envía nunca**: importes, número de acciones, precios de compra, saldos, movimientos, IBAN, nombres, los importes o días de tus planes ni ningún otro dato de tus cuentas.
 - **A quién**: a EODHD (EOD Historical Data, de Unicorn Data Services, Lyon, Francia), con la clave de tu propia cuenta. Con ella puede saber qué valores consultas, y por tanto cuáles tienes, pero no cuántos ni por cuánto. Lo que haga con esas consultas se rige por su política: https://eodhd.com/financial-apis/privacy-policy. Y al Banco Central Europeo (data-api.ecb.europa.eu), sin clave y solo con los códigos de moneda: https://data.ecb.europa.eu/privacy-statement-ecb-data-portal.
 - **Cuándo**: al abrir la app, al volver a ella y, con un plan de pago de EODHD, cada 15 minutos mientras la tienes delante. Nunca en segundo plano.
 - **Tu clave**: la escribes en un cuadro del propio Android y se guarda cifrada con el almacén de claves del móvil (Android Keystore). No pasa por la parte web de la app, no se incluye en las copias de seguridad y solo se envía a EODHD.

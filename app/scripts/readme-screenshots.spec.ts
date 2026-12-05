@@ -9,6 +9,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test, type Browser, type Page } from "@playwright/test";
+import { enable, start } from "../e2e/market-fake";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const OUT = join(ROOT, "docs", "assets");
@@ -22,7 +23,6 @@ const HIDE = `[data-testid="demo-banner"], .snack, .snackbar { display: none !im
 const DEMO_IMAGES: Record<string, string[]> = {
   portada: ["resumen", "cartera", "renta"],
   gastos: ["resumen-gastos", "movimientos"],
-  cartera: ["cartera-reparto", "si-vendo"],
   renta: ["renta-detalle", "cartera-perdidas"],
   cuentas: ["bienvenida", "cuentas"],
 };
@@ -110,6 +110,36 @@ for (const scheme of ["light", "dark"] as const) {
       await shot("cuentas");
 
       await compose(browser, scheme === "dark", DEMO_IMAGES, shots);
+    });
+
+    // Con las cotizaciones en línea y el transporte simulado de las pruebas (solo funciona en localhost), sobre el
+    // CSV inventado de las pruebas (ACME y NUEVA): no se pide nada a internet
+    test(`imágenes con cotizaciones y planes (${scheme})`, async ({ page, browser }) => {
+      const { shots, shot } = camera(page);
+      await start(page);
+      await hide(page);
+      await enable(page);
+      await tab(page, "cartera");
+      await page.getByTestId("plan-new").click();
+      const sheet = page.getByRole("dialog", { name: "Nuevo plan de inversión" });
+      await sheet.getByTestId("plan-asset").selectOption("US0000000001");
+      await sheet.getByTestId("plan-amount").fill("50");
+      await sheet.getByTestId("plan-day").selectOption("2");
+      await sheet.getByTestId("plan-start").fill("2026-03-01");
+      await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+      await shot("plan-nuevo");
+      await sheet.getByTestId("plan-save").click();
+      await expect(sheet).toHaveCount(0);
+      const acme = page.getByTestId("position").filter({ hasText: "ACME" });
+      await expect(acme.getByTestId("position-estimated")).toContainText("Incluye 3 compras estimadas");
+      await scrollTo(page, heading("Planes de inversión"));
+      await shot("planes");
+      await scrollTo(page, heading("Posiciones"));
+      await shot("posiciones");
+      await page.getByTestId("simulate-US0000000001").click();
+      await expect(page.getByTestId("sell-live-note")).toBeVisible();
+      await shot("si-vendo-en-vivo");
+      await compose(browser, scheme === "dark", { cartera: ["posiciones", "si-vendo-en-vivo"], planes: ["plan-nuevo", "planes"] }, shots);
     });
   });
 }

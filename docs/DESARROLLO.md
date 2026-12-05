@@ -12,6 +12,7 @@ Todo lo técnico de Cuadre: cómo está hecha, cómo se prueba y cómo se public
 
 - [Bancos y formatos](#bancos-y-formatos)
 - [Cotizaciones en línea](#cotizaciones-en-línea-opcionales)
+- [Planes de inversión](#planes-de-inversión)
 - [Cómo está hecho](#cómo-está-hecho)
 - [Privacidad y seguridad](#privacidad-y-seguridad)
 - [Desarrollo](#desarrollo)
@@ -47,6 +48,14 @@ Apagadas de serie y solo en la app de Android. Al activarlas, una pantalla expli
 - **Qué sale del móvil**: ISIN, símbolos y monedas. Nunca importes, acciones, saldos ni movimientos: una prueba E2E compara las peticiones reales con la lista exacta permitida y otra comprueba que, apagadas, no hay ninguna.
 - **La clave nunca toca la parte web**: se pega en un cuadro nativo de Android, se cifra con AES-GCM y una llave del Android Keystore y solo la usa el plugin `MarketDataPlugin`, que construye las URL desde una lista cerrada (`MarketRequests.java`, con pruebas JUnit): solo `eodhd.com` y `data-api.ecb.europa.eu`, solo HTTPS, sin seguir redirecciones, con tiempo y tamaño acotados. EODHD solo admite la clave como parámetro de la URL: esa URL existe únicamente dentro del plugin (no se registra, no vuelve a la interfaz y, sin redirecciones, no puede acabar en otro sitio), y al BCE nunca se le manda. La parte web sigue con `connect-src 'self'`.
 - **Todo lo que llega se valida** con un esquema (números finitos y en rango, fechas reales, códigos con formato, textos limpios y acotados) y se pinta como texto: ni `innerHTML` ni `v-html`. Dinero con decimales exactos.
+
+## Planes de inversión
+
+- **Calendario**: el día elegido o, en meses más cortos, el último; si cae en fin de semana o festivo (los de TARGET2 más el 24 y el 31 de diciembre), el siguiente día hábil, como el bróker. Todo con fechas de calendario: el cambio de hora no adelanta ni pierde ninguna compra.
+- **Recuperación sin duplicados**: al abrir la app, al volver a ella y tras cada cambio se apunta lo que tocaba desde la última vez. Cada compra tiene un identificador fijo (`plan:<id>:<fecha programada>`), así que repetir el cálculo, procesar dos veces a la vez o importar dos veces no duplica nada.
+- **Precio de ese día**: con las cotizaciones en línea, el cierre de ese día (o el anterior más cercano si su bolsa no abrió) y, si no cotiza en euros, el cambio del BCE de ese día. Para no revelar las fechas de tus compras se pide una ventana que acaba hoy (40 días, o un año si hace falta) y la serie del BCE como «últimas N observaciones». Sin precio de ese día la compra espera y puedes ponerlo tú; nunca se inventa.
+- **Cuadre con el CSV**: una compra real del mismo valor e importe a ±5 días sustituye a la estimada. Si el archivo cubría su fecha y no hay ninguna, te la enseña: mantenerla, quitarla (no se volverá a apuntar) o decir cuál es la real. Si importas antes de que la app la apunte, no se estima nada.
+- **Pausar, editar y borrar**: un plan guarda tramos con su importe y su día. Pausar cierra el tramo, reanudar abre otro desde hoy y editar cuenta desde hoy; borrar deja de apuntar y conserva lo apuntado. Las compras estimadas van con tus datos y en la copia de seguridad.
 
 ## Cómo está hecho
 
@@ -91,7 +100,9 @@ app/                  Vue 3 + TypeScript + Vite · Capacitor 8 (Android, target 
                       mapeo genérico; lectores de CSV, .xls y .xlsx (ZIP y XML propios)
   src/core/market/    cotizaciones: proveedor EODHD, cambio del BCE, horarios de bolsa, valoración,
                       cuándo refrescar, caché y ajustes (todo validado y probado sin red)
+  src/core/plans/     planes de inversión: calendario (festivos, días 29-31), ejecuciones, estimadas y cuadre
   src/market.ts       servicio de cotizaciones: refresco, cuota, esperas tras errores, precios efectivos
+  src/plans.ts        planes en marcha: apunta lo que toca con el precio de su día
   src/native/         puente con Android: «Compartir → Cuadre», recordatorios y cotizaciones
   native/android/     código nativo propio (plugins ShareIntent y MarketData, almacén de la clave y sus
                       pruebas JUnit); harden_android.py lo copia a android/
@@ -134,11 +145,11 @@ Requisitos: Node ≥ 22.18 (ejecuta TypeScript directamente) y, para Android, An
 cd app
 npm ci --ignore-scripts
 npm run dev              # http://localhost:5173 (en web, los datos van a IndexedDB)
-npm test                 # 376 pruebas unitarias (importadores, Excel, FIFO, Renta, copias, cotizaciones, fuzz, rendimiento)
+npm test                 # 402 pruebas unitarias (importadores, Excel, FIFO, Renta, copias, cotizaciones, planes, fuzz, rendimiento)
 npm run typecheck        # vue-tsc, también las pruebas y los scripts
 npm run build:site       # build de la app + web completa en ../site-dist
 npx playwright install chromium   # la primera vez y cada vez que suba Playwright
-npm run test:e2e         # 120 pruebas E2E en móvil (Pixel 7) y escritorio, sobre el build real
+npm run test:e2e         # 130 pruebas E2E en móvil (Pixel 7) y escritorio, sobre el build real
 ```
 
 Capturas e imágenes, siempre con los datos de ejemplo:
@@ -149,7 +160,7 @@ npx playwright test -c playwright.store.config.ts -g 1200x630        # solo la i
 npx vite build && npx playwright test -c playwright.readme.config.ts # imágenes del README (docs/assets, claro y oscuro)
 ```
 
-Las imágenes del README son WebP con fondo transparente, una por tema; el README elige la de cada tema con `<picture>`.
+Las imágenes del README son WebP con fondo transparente, una por tema; el README elige la de cada tema con `<picture>`. Las de cotizaciones y planes usan el transporte simulado de las pruebas E2E (`e2e/market-fake.ts`, que solo funciona en `localhost`) y el CSV inventado de las pruebas: no se pide nada a internet.
 
 ## CI/CD (GitHub Actions)
 

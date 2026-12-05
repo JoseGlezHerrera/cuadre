@@ -8,15 +8,17 @@
  */
 import { Directory, Encoding, Filesystem } from "@capacitor/filesystem";
 import { computed, ref, shallowRef } from "vue";
-import { emptyCache, readCache, serializeCache, type MarketCache, type ResolvedIsin } from "./core/market/cache";
-import { addDaysIso, todayUtcIso } from "./core/market/dates";
-import { fetchRates, fxCurrencyOf } from "./core/market/ecb";
+import { MAX_HISTORY, emptyCache, readCache, serializeCache, type FxSeries, type HistoryEntry, type MarketCache, type ResolvedIsin } from "./core/market/cache";
+import { addDaysIso, daysBetweenIso, localParts, todayUtcIso } from "./core/market/dates";
+import { fetchRates, fetchSeries, fxCurrencyOf, toEur } from "./core/market/ecb";
+import { timezoneOf } from "./core/market/hours";
 import { createEodhd, parseUser } from "./core/market/eodhd";
 import { autoIntervalMs, cooldownAfter, coolingDown, dueListings } from "./core/market/refresh";
 import { isQueryableIsin, listingFor } from "./core/market/settings";
 import { MarketError, type AccountInfo, type FxRate, type Listing, type MarketErrorKind, type Quote } from "./core/market/types";
 import { asPriceEntries, dayChanges, effectivePrices, type LivePrice } from "./core/market/valuation";
 import type { Big } from "./core/money";
+import { isActive } from "./core/plans/plans";
 import { buildLedger } from "./core/portfolio";
 import type { AppData } from "./core/types";
 import { createMarketBinding, type KeyResult, type MarketBinding } from "./native/market";
@@ -38,6 +40,18 @@ export interface MarketFiles {
   remove(): Promise<void>;
 }
 
+/** Precio en euros de un valor en un día concreto (para las compras estimadas de los planes). */
+export interface DayPrice {
+  priceEur: string;
+  /** Día del precio usado (el de la compra o, si su bolsa no abrió, el anterior más cercano). */
+  date: string;
+  source: "live" | "close";
+  code: string;
+  currency: string;
+  nativePrice: string;
+}
+export const dayPriceKey = (isin: string, date: string) => `${isin}|${date}`;
+
 export interface RefreshResult {
   status: "off" | "no-key" | "cooling" | "ok" | "error";
   error: MarketError | null;
@@ -57,6 +71,13 @@ export function createMarket(deps: { binding: MarketBinding | null; files: Marke
   const now = ref(clock());
   let accountAt = 0;
   let inflight: Promise<RefreshResult> | null = null;
+  // Todo lo que toca la red y la caché, de uno en uno (refresco de la cartera y precios de los planes)
+  let chain: Promise<unknown> = Promise.resolve();
+  function serial<T>(fn: () => Promise<T>): Promise<T> {
+    const p = chain.then(fn, fn);
+    chain = p.catch(() => undefined);
+    return p;
+  }
 
   const supported = !!binding;
   const enabled = () => supported && deps.getData().settings.market.enabled;
@@ -86,6 +107,8 @@ export function createMarket(deps: { binding: MarketBinding | null; files: Marke
       .positions.map((p) => p.symbol)
       .filter(isQueryableIsin);
   }
+  /** ISIN de tus planes activos: se busca dónde cotizan aunque aún no los tengas (no se pide su precio). */
+  const planIsins = (d: AppData) => d.plans.filter(isActive).map((p) => p.isin).filter(isQueryableIsin);
 
   async function run(force: boolean): Promise<RefreshResult> {
     const result = (status: RefreshResult["status"], error: MarketError | null = null, updated = 0, overBudget = 0): RefreshResult => ({
@@ -125,11 +148,11 @@ export function createMarket(deps: { binding: MarketBinding | null; files: Marke
     const usedToday = Math.max(account && account.usedDate === today ? account.used : 0, c.usage.calls);
     const remaining = () => (account ? Math.max(0, account.dailyLimit - usedToday - calls) : null);
 
-    // 2. Encontrar el listado de los ISIN nuevos (1 llamada cada uno)
+    // 2. Encontrar el listado de los ISIN nuevos (1 llamada cada uno), también los de tus planes
     const isins = heldIsins(data);
     const overridden = new Set(data.settings.market.overrides.map((o) => o.isin));
     let resolved = c.resolved;
-    for (const isin of isins) {
+    for (const isin of new Set([...isins, ...planIsins(data)])) {
       if (stop || overridden.has(isin)) continue;
       const r = resolved.find((x) => x.isin === isin);
       if (r && (r.listings.length || t.getTime() - Date.parse(r.resolvedAt) < RETRY_NOT_FOUND_MS)) continue;
@@ -208,11 +231,153 @@ export function createMarket(deps: { binding: MarketBinding | null; files: Marke
 
   function refresh(opts: { force?: boolean } = {}): Promise<RefreshResult> {
     if (inflight) return inflight;
-    inflight = run(!!opts.force).finally(() => {
+    inflight = serial(() => run(!!opts.force)).finally(() => {
       inflight = null;
       refreshing.value = false;
     });
     return inflight;
+  }
+
+  // ---------- Precio de un día (compras estimadas de los planes) ----------
+
+  /**
+   * Precio en euros de cada valor en cada día pedido. Para no revelar esas fechas, los cierres se piden en una
+   * ventana que acaba hoy (40 días o, si hace falta, un año) y el cambio del BCE como «últimas N
+   * observaciones». Sin cotizaciones encendidas, sin clave o en pausa tras un error: lo que haya en caché.
+   */
+  function pricesOn(reqs: readonly { isin: string; date: string }[]): Promise<Map<string, DayPrice>> {
+    return serial(() => pricesOnNow(reqs));
+  }
+
+  async function pricesOnNow(reqs: readonly { isin: string; date: string }[]): Promise<Map<string, DayPrice>> {
+    const out = new Map<string, DayPrice>();
+    if (!enabled() || !provider || !binding || keyState.value !== "set" || !reqs.length) return out;
+    const t = clock();
+    const today = todayUtcIso(t);
+    const data = deps.getData();
+    let c = cache.value;
+    if (c.usage.day !== today) c = { ...c, usage: { day: today, calls: 0 } };
+    const cooling = coolingDown(c.cooldown, t);
+    const account = c.account;
+    let calls = 0;
+    // Error general (cuota, clave, sin conexión): se deja de pedir. En un objeto porque lo cambia `fail`.
+    const st: { stop: MarketError | null } = { stop: null };
+    const usedToday = Math.max(account && account.usedDate === today ? account.used : 0, c.usage.calls);
+    const canCall = () => !cooling && !st.stop && (!account || account.dailyLimit - usedToday - calls > 0);
+    const fail = (e: unknown) => {
+      const err = asError(e);
+      if (GLOBAL.has(err.kind)) st.stop = err;
+    };
+
+    // 1. Dónde cotiza cada valor (un plan puede ser de algo que aún no tienes)
+    let resolved = c.resolved;
+    const overridden = new Set(data.settings.market.overrides.map((o) => o.isin));
+    for (const isin of new Set(reqs.map((r) => r.isin))) {
+      if (!isQueryableIsin(isin) || overridden.has(isin) || resolved.some((r) => r.isin === isin)) continue;
+      if (!canCall()) break;
+      try {
+        const listings = await provider.findByIsin(isin);
+        calls++;
+        resolved = upsert(resolved, { isin, listings, resolvedAt: t.toISOString() });
+      } catch (e) {
+        fail(e);
+      }
+    }
+    c = { ...c, resolved };
+
+    // 2. Qué se puede sacar del precio en bolsa de hoy y qué necesita cierres de días pasados
+    const quotes = new Map(c.quotes.map((q) => [q.code, q]));
+    const sessionOf = (code: string, at: string) => {
+      const tz = timezoneOf(code);
+      return tz ? localParts(new Date(at), tz).iso : at.slice(0, 10);
+    };
+    type Want = { isin: string; date: string; code: string; currency: string; type: Listing["type"] };
+    const wants: Want[] = [];
+    for (const r of reqs) {
+      if (!isQueryableIsin(r.isin)) continue;
+      const l = listingFor(r.isin, data.settings.market, c);
+      if (l) wants.push({ ...r, code: l.code, currency: l.currency, type: l.type });
+    }
+    const native = new Map<string, { price: string; date: string; source: DayPrice["source"] }>();
+    const needHistory = new Map<string, Want[]>();
+    for (const w of wants) {
+      const q = quotes.get(w.code);
+      if (q && q.kind === "live" && sessionOf(q.code, q.at) === w.date) native.set(dayPriceKey(w.isin, w.date), { price: q.price, date: w.date, source: "live" });
+      else needHistory.set(w.code, [...(needHistory.get(w.code) ?? []), w]);
+    }
+
+    // 3. Cierres: ventana que acaba hoy (40 días, o un año si hace falta), uno por valor y día como mucho
+    const history = new Map(c.history.map((h) => [h.code, h]));
+    for (const [code, ws] of needHistory) {
+      const oldest = ws.map((w) => w.date).sort()[0];
+      const span = daysBetweenIso(oldest, today) <= 35 ? 40 : 370;
+      const from = addDaysIso(today, -span);
+      const h = history.get(code);
+      const covers = !!h && todayUtcIso(new Date(h.fetchedAt)) === today && h.from <= addDaysIso(oldest, -4);
+      if (!covers && canCall()) {
+        try {
+          const bars = await provider.history({ code }, from, today);
+          calls++;
+          history.set(code, { code, fetchedAt: t.toISOString(), from, bars: bars.slice(-400) });
+        } catch (e) {
+          fail(e);
+        }
+      }
+      const bars = history.get(code)?.bars ?? [];
+      for (const w of ws) {
+        // El cierre de ese día o, si su bolsa no abrió, el anterior más cercano (hasta 4 días antes)
+        const bar = [...bars].reverse().find((b) => b.date <= w.date && daysBetweenIso(b.date, w.date) <= 4);
+        if (bar) native.set(dayPriceKey(w.isin, w.date), { price: bar.close, date: bar.date, source: "close" });
+      }
+    }
+
+    // 4. Cambio del BCE del día (o del último publicado antes): para lo que no cotiza en euros
+    const series = new Map(c.fxHistory.map((s) => [s.currency, s]));
+    const fxWants = wants.filter((w) => native.has(dayPriceKey(w.isin, w.date)) && fxCurrencyOf(w.currency));
+    const fxNeeded = [...new Set(fxWants.map((w) => fxCurrencyOf(w.currency)!))];
+    const stale = fxNeeded.filter((cur) => {
+      const s = series.get(cur);
+      return !s || todayUtcIso(new Date(s.fetchedAt)) !== today;
+    });
+    if (stale.length && st.stop?.kind !== "offline") {
+      const oldest = fxWants.map((w) => w.date).sort()[0];
+      try {
+        const got = await fetchSeries(binding.transport, stale, daysBetweenIso(oldest, today) <= 35 ? 30 : 300);
+        for (const [cur, points] of got) series.set(cur, { currency: cur, fetchedAt: t.toISOString(), points: points.slice(-300) });
+      } catch {
+        /* sin cambio no hay precio en euros: esas compras esperan */
+      }
+    }
+
+    for (const w of wants) {
+      const k = dayPriceKey(w.isin, w.date);
+      const n = native.get(k);
+      if (!n) continue;
+      const fx = fxCurrencyOf(w.currency);
+      let rates = new Map<string, FxRate>();
+      if (fx) {
+        const p = [...(series.get(fx)?.points ?? [])].reverse().find((x) => x.date <= w.date && daysBetweenIso(x.date, w.date) <= 7);
+        if (!p) continue;
+        rates = new Map([[fx, { currency: fx, perEur: p.perEur, date: p.date, fetchedAt: t.toISOString() }]]);
+      } else if (w.currency !== "EUR") continue;
+      const conv = toEur(n.price, w.currency, rates);
+      if (!conv || !conv.eur.gt(0)) continue;
+      out.set(k, { priceEur: conv.eur.round(10).toFixed(), date: n.date, source: n.source, code: w.code, currency: w.currency, nativePrice: n.price });
+    }
+
+    const stop = st.stop;
+    if (calls || stop || history.size !== c.history.length || series.size !== c.fxHistory.length || resolved !== cache.value.resolved) {
+      const keep = <T extends { fetchedAt: string }>(list: T[], max: number) => list.sort((a, b) => (a.fetchedAt < b.fetchedAt ? -1 : 1)).slice(-max);
+      await persist({
+        ...c,
+        history: keep([...history.values()] as HistoryEntry[], MAX_HISTORY),
+        fxHistory: keep([...series.values()] as FxSeries[], 30),
+        usage: { day: today, calls: c.usage.calls + calls },
+        cooldown: stop ? cooldownAfter(stop.kind, t, c.cooldown) : c.cooldown,
+        lastError: stop ? { kind: stop.kind, message: stop.message, at: t.toISOString() } : c.lastError,
+      });
+    }
+    return out;
   }
 
   // ---------- Clave del proveedor (cuadro nativo; la clave nunca pasa por aquí) ----------
@@ -373,6 +538,7 @@ export function createMarket(deps: { binding: MarketBinding | null; files: Marke
     rateOf: (cur: string): FxRate | undefined => rateMap.value.get(cur),
     init,
     refresh,
+    pricesOn,
     promptKey,
     clearKey,
     wipe,

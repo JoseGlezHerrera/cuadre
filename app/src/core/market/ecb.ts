@@ -54,6 +54,44 @@ export function parseEcbCsv(body: string, requested: readonly string[], fetchedA
   return out;
 }
 
+/** Serie diaria del BCE (lastNObservations): para el cambio de un día pasado sin decir qué día interesa. */
+export function parseEcbSeries(body: string, requested: readonly string[]): Map<string, { date: string; perEur: string }[]> {
+  if (body.length > MAX_BODY) throw bad();
+  let rows: string[][];
+  try {
+    rows = tokenize(body, ",").filter((r) => r.some((v) => v.trim()));
+  } catch {
+    throw bad();
+  }
+  const header = rows[0]?.map((h) => h.trim().toUpperCase()) ?? [];
+  const col = (name: string) => header.indexOf(name);
+  const [cur, denom, period, value] = [col("CURRENCY"), col("CURRENCY_DENOM"), col("TIME_PERIOD"), col("OBS_VALUE")];
+  if ([cur, denom, period, value].some((i) => i < 0)) throw bad();
+  const wanted = new Set(requested);
+  const out = new Map<string, Map<string, string>>();
+  for (const r of rows.slice(1, 12_000)) {
+    const c = (r[cur] ?? "").trim().toUpperCase();
+    if (!wanted.has(c) || (r[denom] ?? "").trim().toUpperCase() !== "EUR") continue;
+    const date = isoDate((r[period] ?? "").trim());
+    const perEur = positiveDecimal((r[value] ?? "").trim(), 1_000_000);
+    if (!date || !perEur || new Big(perEur).lt("0.000001")) continue;
+    if (!out.has(c)) out.set(c, new Map());
+    out.get(c)!.set(date, perEur);
+  }
+  return new Map([...out].map(([c, m]) => [c, [...m].map(([date, perEur]) => ({ date, perEur })).sort((a, b) => (a.date < b.date ? -1 : 1))]));
+}
+
+/** Últimas `last` observaciones (ventana que acaba hoy: no revela qué fechas te interesan). */
+export async function fetchSeries(transport: MarketTransport, currencies: readonly string[], last: number): Promise<Map<string, { date: string; perEur: string }[]>> {
+  const list = [...new Set(currencies)].filter((c) => ECB_CURRENCIES.includes(c)).sort();
+  if (!list.length) return new Map();
+  const r = await transport.request({ endpoint: "ecb.fx", currencies: list, last });
+  if (r.status !== 200) {
+    throw new MarketError(r.status === 429 ? "rate-limit" : r.status === 404 ? "not-found" : "server", "El BCE no ha devuelto el tipo de cambio.");
+  }
+  return parseEcbSeries(r.body, list);
+}
+
 export async function fetchRates(transport: MarketTransport, currencies: readonly string[], now: Date): Promise<Map<string, FxRate>> {
   const list = [...new Set(currencies)].filter((c) => ECB_CURRENCIES.includes(c)).sort();
   if (!list.length) return new Map();

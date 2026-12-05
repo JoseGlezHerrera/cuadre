@@ -60,7 +60,21 @@ Your salary lands in one bank, you pay with a card from another and you invest t
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/cartera-oscuro.webp" />
-    <img src="docs/assets/cartera-claro.webp" width="600" alt="Portfolio allocation and what would happen if you sold everything today, and the What if I sell? sheet: €958.79 would land in your account, with €47.62 of profit after tax." />
+    <img src="docs/assets/cartera-claro.webp" width="600" alt="Positions with automatic prices: one trades in Frankfurt, with a price from 20 minutes ago and today's rise, and another in the US with the market closed and the ECB exchange rate. Next to it, the What if I sell? sheet with the automatic price: €444.50 would land in your account and you would make €157.14 after tax." />
+  </picture>
+</p>
+
+### Invest every month without logging anything
+
+- **Set it up once:** "€50 a month in your ETF, on the 2nd". Cuadre logs each purchase on its own, even if you don't open the app that day, marked as an estimate and with that day's price (with online quotes; otherwise, you enter it).
+- **The way your broker does it:** if the day falls on a weekend or a holiday, the purchase moves to the next business day, and in shorter months, to the last day of the month.
+- **No duplicates:** when you import your broker's statement, the real purchase replaces the estimate and the two never count twice. If one doesn't match, Cuadre shows it to you so you can decide.
+- **Pausing, editing or deleting** a plan doesn't touch what has already been logged.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/planes-oscuro.webp" />
+    <img src="docs/assets/planes-claro.webp" width="600" alt="The new investment plan sheet, with €50 on the 2nd of every month from 1 March, and the plan already active in the portfolio, with the next purchase on Tuesday 2 June." />
   </picture>
 </p>
 
@@ -102,7 +116,7 @@ Cuadre is built so you don't have to trust anyone with your transactions.
 - **Kept out of the cloud.** Your data is not included in Google's automatic backup and does not move to another phone on its own. You make backups yourself, whenever you want, and choose where to keep them.
 - **No bank passwords.** You don't connect your account: you import the file your bank already gives you.
 
-**The only exception is online quotes, and they are optional.** They are off by default and, before you turn them on, the app explains what is sent and to whom. If you turn them on, the only things that leave your phone are the codes of your securities (ISIN and ticker symbols) and their currencies: prices are requested from EODHD with your own key, and exchange rates from the European Central Bank. Never amounts, shares, balances or transactions, and never in the background. When they are off, Cuadre doesn't connect to anything.
+**The only exception is online quotes, and they are optional.** They are off by default and, before you turn them on, the app explains what is sent and to whom. If you turn them on, the only things that leave your phone are the codes of your securities (ISIN and ticker symbols) and their currencies: prices are requested from EODHD with your own key, and exchange rates from the European Central Bank. To price the purchases in your plans, the app asks for the closing prices of the last few weeks, never the dates of your purchases. Never amounts, shares, balances or transactions, and never in the background. When they are off, Cuadre doesn't connect to anything.
 
 All the details are in the [privacy policy](https://joseglezherrera.github.io/cuadre/privacidad.html) (in Spanish, with a summary in English).
 
@@ -156,7 +170,6 @@ No. Cuadre gives you estimates so you know where you stand, but it is not financ
 
 These features are already built and will arrive in the next versions:
 
-- **Investment plans:** set up "€50 a month in your ETF, on the 2nd" once and Cuadre logs each purchase on its own, as an estimate, until you import your broker's statement and the real one replaces it.
 - **Market search:** stocks, ETFs and indices with their price and chart. Follow them and, from their page, log a purchase or create a plan.
 - **Google Play:** the app is getting ready to be published there.
 

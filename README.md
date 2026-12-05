@@ -58,7 +58,21 @@ Tienes la nómina en un banco, la tarjeta en otro y lo que inviertes en un brók
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/cartera-oscuro.webp" />
-    <img src="docs/assets/cartera-claro.webp" width="600" alt="El reparto de la cartera y lo que pasaría si la vendieras toda hoy, y la hoja «¿Y si vendo?»: entrarían 958,79 € en tu cuenta, con 47,62 € de beneficio después de impuestos." />
+    <img src="docs/assets/cartera-claro.webp" width="600" alt="Posiciones con precios automáticos: una cotiza en Fráncfort, con el precio de hace 20 minutos y lo que ha subido hoy, y otra en EE. UU. con el mercado cerrado y el cambio del BCE. Al lado, la hoja «¿Y si vendo?» con el precio automático: entrarían 444,50 € y ganarías 157,14 € después de impuestos." />
+  </picture>
+</p>
+
+### Invierte cada mes sin apuntar nada
+
+- **Configúralo una vez:** «50 € al mes en tu ETF, el día 2». Cuadre apunta cada compra sola, aunque no abras la app ese día, marcada como estimada y con el precio de ese día (con las cotizaciones en línea; si no, se lo pones tú).
+- **Como lo hace tu bróker:** si el día cae en fin de semana o festivo, la compra pasa al siguiente día hábil, y en los meses más cortos, al último día del mes.
+- **Sin duplicados:** al importar el extracto de tu bróker, la compra real sustituye a la estimada y nunca cuentan las dos. Si alguna no cuadra, te la enseña para que decidas.
+- **Pausar, editar o borrar** un plan no toca lo que ya está apuntado.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/planes-oscuro.webp" />
+    <img src="docs/assets/planes-claro.webp" width="600" alt="La hoja «Nuevo plan de inversión», con 50 € el día 2 de cada mes desde el 1 de marzo, y el plan ya activo en Cartera, con la próxima compra el martes 2 de junio." />
   </picture>
 </p>
 
@@ -100,7 +114,7 @@ Cuadre está hecha para que no tengas que fiarte de nadie con tus movimientos.
 - **Fuera de la nube.** Tus datos no van en la copia automática de Google ni pasan solos a otro móvil. Las copias de seguridad las haces tú, cuando quieras, y decides dónde guardarlas.
 - **Sin las contraseñas de tu banco.** No conectas tu cuenta: importas el archivo que ya te da tu banco.
 
-**La única excepción son las cotizaciones en línea, y son opcionales.** Vienen apagadas y, antes de activarlas, la app te explica qué se envía y a quién. Si las activas, solo salen del móvil los códigos de tus valores (ISIN y símbolos de bolsa) y sus monedas: los precios se piden a EODHD con tu propia clave y el cambio de divisas, al Banco Central Europeo. Nunca importes, acciones, saldos ni movimientos, y nunca en segundo plano. Apagadas, Cuadre no se conecta a nada.
+**La única excepción son las cotizaciones en línea, y son opcionales.** Vienen apagadas y, antes de activarlas, la app te explica qué se envía y a quién. Si las activas, solo salen del móvil los códigos de tus valores (ISIN y símbolos de bolsa) y sus monedas: los precios se piden a EODHD con tu propia clave y el cambio de divisas, al Banco Central Europeo. Para el precio de las compras de tus planes se piden los cierres de las últimas semanas, nunca las fechas de tus compras. Nunca importes, acciones, saldos ni movimientos, y nunca en segundo plano. Apagadas, Cuadre no se conecta a nada.
 
 Todos los detalles, en la [política de privacidad](https://joseglezherrera.github.io/cuadre/privacidad.html).
 
@@ -154,7 +168,6 @@ No. Cuadre te da cálculos orientativos para que sepas por dónde vas, pero no e
 
 Estas funciones ya están hechas y llegarán en las próximas versiones:
 
-- **Planes de inversión:** configuras una vez «50 € al mes en tu ETF, el día 2» y Cuadre apunta cada compra sola, como estimada, hasta que importas el extracto del bróker y la real la sustituye.
 - **Buscador de mercado:** acciones, ETF e índices con su precio y su gráfica. Puedes seguirlos y, desde su ficha, apuntar una compra o crear un plan.
 - **Google Play:** la app se está preparando para publicarse allí.
 
